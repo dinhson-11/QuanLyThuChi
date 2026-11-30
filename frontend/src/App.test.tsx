@@ -21,9 +21,10 @@ const EMPTY_SUMMARY = {
 }
 
 describe('App', () => {
-  // The entry and view pages load their data on mount; answer every call they make.
+  // The entry, view and settings pages load their data on mount; answer every call they make.
   beforeEach(() => {
     mockApi({
+      'GET /api/v1/budget': () => ({ dailyLimit: null, monthlyLimit: null }),
       'GET /api/v1/categories': () => [],
       'GET /api/v1/transactions': () => [],
       'GET /api/v1/summary': () => EMPTY_SUMMARY,

@@ -662,6 +662,77 @@ button:disabled {
   }
 }
 
+/* ---- Settings page ---- */
+
+.budget-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px var(--gap);
+}
+
+.cat-add {
+  width: 100%;
+  margin-bottom: var(--gap);
+}
+
+.cat-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.cat-row.hidden-category {
+  opacity: 0.55;
+}
+
+.cat-row__icon {
+  flex: none;
+  font-size: 1.25rem;
+}
+
+.cat-row__text {
+  display: flex;
+  flex: 1 1 8rem;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cat-row__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.cat-row__note {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.cat-row__actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.cat-form .segmented {
+  margin-bottom: 0;
+}
+
+.cat-form__actions {
+  display: flex;
+  gap: var(--gap);
+}
+
+.cat-form__actions .btn-primary {
+  flex: 1;
+}
+
 /* ---- Wider screens only get more breathing room; the column stays 640px ---- */
 
 @media (min-width: 641px) {

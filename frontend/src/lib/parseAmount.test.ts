@@ -1,4 +1,4 @@
-import { parseAmount } from './parseAmount'
+import { parseAmount, parseOptionalAmount } from './parseAmount'
 
 describe('parseAmount', () => {
   it.each([
@@ -39,5 +39,21 @@ describe('parseAmount', () => {
     ['99999999999999999999', 'Số tiền tối đa 1.000.000.000.000đ'],
   ])('rejects %j with %j', (input, error) => {
     expect(parseAmount(input)).toEqual({ ok: false, error })
+  })
+})
+
+describe('parseOptionalAmount', () => {
+  it.each(['', '   '])('reads blank %j as not set', (input) => {
+    expect(parseOptionalAmount(input)).toEqual({ ok: true, value: null })
+  })
+
+  it('parses a filled value like parseAmount', () => {
+    expect(parseOptionalAmount('200k')).toEqual({ ok: true, value: 200000 })
+    expect(parseOptionalAmount('200.000')).toEqual({ ok: true, value: 200000 })
+  })
+
+  it('rejects what parseAmount rejects', () => {
+    expect(parseOptionalAmount('abc')).toEqual({ ok: false, error: 'Không hiểu số tiền' })
+    expect(parseOptionalAmount('0')).toEqual({ ok: false, error: 'Số tiền phải lớn hơn 0' })
   })
 })

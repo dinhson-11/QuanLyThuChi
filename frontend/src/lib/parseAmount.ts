@@ -42,3 +42,10 @@ export function parseAmount(input: string): ParseAmountResult {
   if (value > MAX_AMOUNT) return { ok: false, error: 'Số tiền tối đa 1.000.000.000.000đ' }
   return { ok: true, value: Number(value) }
 }
+
+export type ParseOptionalAmountResult = { ok: true; value: number | null } | { ok: false; error: string }
+
+/** For limits that may be left unset: blank text means "not set" (`null`), anything else must be a valid amount. */
+export function parseOptionalAmount(input: string): ParseOptionalAmountResult {
+  return input.trim() === '' ? { ok: true, value: null } : parseAmount(input)
+}

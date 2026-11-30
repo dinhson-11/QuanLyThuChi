@@ -12,22 +12,13 @@ import type { SaveResult, Transaction, TransactionRequest } from '../../api/type
 import BudgetBar from '../../components/BudgetBar'
 import { useToasts } from '../../components/Toasts'
 import TransactionList from '../../components/TransactionList'
-import { shiftDate, todayIso } from '../../lib/dates'
+import { todayIso } from '../../lib/dates'
 import { formatDate, formatVnd, periodTitle } from '../../lib/format'
+import { validDate, validId } from '../../lib/params'
 import TransactionForm from './TransactionForm'
 
 const DATE_PARAM = 'ngay'
 const EDIT_PARAM = 'sua'
-
-/** A real calendar date in `yyyy-MM-dd` form, else `null` (`2026-02-31` rolls over, so it does not round-trip). */
-function validDate(value: string | null): string | null {
-  return value !== null && /^\d{4}-\d{2}-\d{2}$/.test(value) && shiftDate('DAY', value, 0) === value ? value : null
-}
-
-function validId(value: string | null): number | null {
-  const id = Number(value)
-  return value !== null && Number.isInteger(id) && id > 0 ? id : null
-}
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Có lỗi xảy ra'

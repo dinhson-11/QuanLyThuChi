@@ -1,0 +1,159 @@
+import { useNavigate } from 'react-router'
+import { useDeleteTransaction, useTransactions } from '../../api/hooks'
+import type { PeriodRow, Transaction } from '../../api/types'
+import { useToasts } from '../../components/Toasts'
+import TransactionList from '../../components/TransactionList'
+import { parseIso, rangeOf, type Period } from '../../lib/dates'
+import { formatDate, formatVnd, weekdayLabel } from '../../lib/format'
+
+const EMPTY = 'Chưa có khoản nào'
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : 'Có lỗi xảy ra'
+}
+
+interface PeriodRowsProps {
+  period: Period
+  /** The date being viewed; its day, month or year (per `period`) is the range listed. */
+  date: string
+  /** The month view's days or the year view's months, as the summary gave them. */
+  rows: PeriodRow[]
+  /** The category the list is filtered to, if any. */
+  categoryId: number | null
+  /** What to call that category next to the "Bỏ lọc" button; `null` when the summary has no such category. */
+  categoryLabel: string | null
+  /** Opens one of the rows: a day from the month view, a month from the year view. */
+  onOpen: (period: Period, date: string) => void
+  onClearFilter: () => void
+}
+
+/** The transactions themselves: a whole day, or any range narrowed to one category. */
+function Transactions({
+  period,
+  date,
+  categoryId,
+  categoryLabel,
+  onClearFilter,
+}: Pick<PeriodRowsProps, 'period' | 'date' | 'categoryId' | 'categoryLabel' | 'onClearFilter'>) {
+  const navigate = useNavigate()
+  const { showWarnings, showError } = useToasts()
+  const transactions = useTransactions({ ...rangeOf(period, date), categoryId: categoryId ?? undefined })
+  const remove = useDeleteTransaction()
+
+  async function handleDelete(transaction: Transaction) {
+    if (remove.isPending || !window.confirm('Xóa khoản này?')) {
+      return
+    }
+    try {
+      showWarnings((await remove.mutateAsync(transaction.id)).warnings)
+    } catch (error) {
+      showError(errorMessage(error))
+    }
+  }
+
+  let body
+  if (transactions.isError) {
+    body = <p className="neg">{transactions.error.message}</p>
+  } else if (transactions.isPending) {
+    body = <p className="muted">Đang tải…</p>
+  } else if (transactions.data.length === 0) {
+    body = <p className="muted">{EMPTY}</p>
+  } else {
+    body = (
+      <TransactionList
+        items={transactions.data}
+        onEdit={(t) => void navigate(`/?ngay=${t.date}&sua=${t.id}`)}
+        onDelete={(t) => void handleDelete(t)}
+      />
+    )
+  }
+
+  return (
+    <>
+      {categoryId !== null && (
+        <div className="filter-bar">
+          <span className="filter-bar__label">
+            {categoryLabel ? `Chủ đề: ${categoryLabel}` : 'Đang lọc theo chủ đề'}
+          </span>
+          <button type="button" onClick={onClearFilter}>
+            Bỏ lọc
+          </button>
+        </div>
+      )}
+      {body}
+    </>
+  )
+}
+
+interface RowProps {
+  row: PeriodRow
+  onOpen: PeriodRowsProps['onOpen']
+}
+
+/** Month view: `Thứ 7, 28/11 · 5 khoản` and what that day cost. */
+function DayRow({ row, onOpen }: RowProps) {
+  return (
+    <button
+      type="button"
+      className={row.overBudget ? 'period-row over' : 'period-row'}
+      onClick={() => onOpen('DAY', row.date)}
+    >
+      <span>{`${weekdayLabel(row.date)}, ${formatDate(row.date).slice(0, 5)} · ${row.count} khoản`}</span>
+      <span className="period-row__amounts">
+        {row.income > 0 && <span className="pos">{`+${formatVnd(row.income)}`}</span>}
+        {row.expense > 0 && <span>{`-${formatVnd(row.expense)}`}</span>}
+      </span>
+    </button>
+  )
+}
+
+/** Year view: `Tháng 11/2026` and that month's income, expense and what was left. */
+function MonthRow({ row, onOpen }: RowProps) {
+  const { year, month } = parseIso(row.date)
+  const balance = row.income - row.expense
+  return (
+    <button
+      type="button"
+      className={row.overBudget ? 'period-row over' : 'period-row'}
+      onClick={() => onOpen('MONTH', row.date)}
+    >
+      <span>{`Tháng ${month}/${year}`}</span>
+      <span className="period-row__amounts">
+        <span className="pos">{`Thu ${formatVnd(row.income)}`}</span>
+        <span>{`Chi ${formatVnd(row.expense)}`}</span>
+        <span className={balance < 0 ? 'neg' : undefined}>{`Dư ${formatVnd(balance)}`}</span>
+      </span>
+    </button>
+  )
+}
+
+/**
+ * The list area under the totals. Day view, or any view filtered to a category: the transactions. Month view: one
+ * row per day with activity. Year view: one row per month.
+ */
+export default function PeriodRows({ period, date, rows, categoryId, categoryLabel, onOpen, onClearFilter }: PeriodRowsProps) {
+  if (period === 'DAY' || categoryId !== null) {
+    return (
+      <Transactions
+        period={period}
+        date={date}
+        categoryId={categoryId}
+        categoryLabel={categoryLabel}
+        onClearFilter={onClearFilter}
+      />
+    )
+  }
+  if (rows.length === 0) {
+    return <p className="muted">{EMPTY}</p>
+  }
+  const Row = period === 'MONTH' ? DayRow : MonthRow
+  return (
+    <ul className="plain-list">
+      {rows.map((row) => (
+        <li key={row.date}>
+          <Row row={row} onOpen={onOpen} />
+        </li>
+      ))}
+    </ul>
+  )
+}

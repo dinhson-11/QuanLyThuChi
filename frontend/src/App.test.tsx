@@ -5,14 +5,28 @@ import { mockApi } from './test/mockApi'
 import { renderWithProviders } from './test/utils'
 
 const ENTRY_HEADING = /^Hôm nay \d{2}\/\d{2}\/\d{4}$/
+const VIEW_HEADING = /^Tháng \d{1,2}\/\d{4}$/
+
+const EMPTY_SUMMARY = {
+  period: 'MONTH',
+  from: '2026-11-01',
+  to: '2026-11-30',
+  totalIncome: 0,
+  totalExpense: 0,
+  balance: 0,
+  budget: null,
+  expenseByCategory: [],
+  incomeByCategory: [],
+  rows: [],
+}
 
 describe('App', () => {
-  // The entry page loads its data on mount; answer every call it makes.
+  // The entry and view pages load their data on mount; answer every call they make.
   beforeEach(() => {
     mockApi({
       'GET /api/v1/categories': () => [],
       'GET /api/v1/transactions': () => [],
-      'GET /api/v1/summary': () => ({ budget: null }),
+      'GET /api/v1/summary': () => EMPTY_SUMMARY,
     })
   })
 
@@ -39,7 +53,7 @@ describe('App', () => {
     renderWithProviders(<App />)
 
     await user.click(screen.getByRole('link', { name: 'Xem' }))
-    expect(screen.getByRole('heading', { name: 'Xem' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: VIEW_HEADING })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Xem' })).toHaveAttribute('aria-current', 'page')
 
     await user.click(screen.getByRole('link', { name: 'Cài đặt' }))

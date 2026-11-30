@@ -1,0 +1,275 @@
+/* Mobile-first: written for a 360px screen, then centred in a 640px column on wider ones. */
+
+:root {
+  --primary: #2563eb;
+  --primary-ink: #ffffff;
+  --neg: #d93025; /* expense, over budget, errors */
+  --pos: #1e8e3e; /* income, within budget */
+  --warn: #f5b800; /* close to the limit */
+  --warn-ink: #5c4400;
+
+  --bg: #f4f5f7;
+  --surface: #ffffff;
+  --text: #1f2430;
+  --muted: #667085;
+  --border: #e2e5ea;
+
+  --radius: 12px;
+  --gap: 12px;
+  --tap: 44px; /* minimum touch target */
+  --column: 640px;
+
+  font-family: system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--text);
+  background: var(--bg);
+  color-scheme: light;
+  -webkit-text-size-adjust: 100%;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  background: var(--bg);
+}
+
+h1,
+h2,
+h3 {
+  margin: 0 0 var(--gap);
+  line-height: 1.2;
+}
+
+h1 {
+  font-size: 1.375rem;
+}
+
+h2 {
+  font-size: 1.125rem;
+}
+
+p {
+  margin: 0 0 var(--gap);
+}
+
+a {
+  color: var(--primary);
+}
+
+/* ---- App shell: one centred column, content on top, tab bar stuck to the bottom ---- */
+
+#root {
+  min-height: 100svh;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  max-width: var(--column);
+  min-height: 100svh;
+  margin: 0 auto;
+  background: var(--bg);
+}
+
+.app__main {
+  flex: 1;
+  padding: 16px;
+}
+
+.tabbar {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+
+.tabbar__link {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 0 8px;
+  color: var(--muted);
+  font-weight: 600;
+  text-decoration: none;
+  border-top: 3px solid transparent;
+}
+
+.tabbar__link[aria-current='page'] {
+  color: var(--primary);
+  border-top-color: var(--primary);
+}
+
+.tabbar__link:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -4px;
+}
+
+/* ---- Toasts: red, stacked at the top, above everything ---- */
+
+.toasts {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(calc(100% - 24px), calc(var(--column) - 24px));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 8px 10px 14px;
+  color: #ffffff;
+  background: var(--neg);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  pointer-events: auto;
+}
+
+.toast__text {
+  flex: 1;
+  padding-top: 6px;
+  overflow-wrap: anywhere;
+}
+
+.toast__close {
+  flex: none;
+  width: var(--tap);
+  height: var(--tap);
+  margin: -6px 0;
+  padding: 0;
+  color: inherit;
+  font-size: 1.125rem;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.toast__close:focus-visible {
+  outline: 2px solid #ffffff;
+}
+
+/* ---- Building blocks shared by the pages ---- */
+
+.card {
+  margin-bottom: var(--gap);
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.neg {
+  color: var(--neg);
+}
+
+.pos {
+  color: var(--pos);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: var(--gap);
+}
+
+.field__label {
+  font-weight: 600;
+}
+
+.field__error {
+  color: var(--neg);
+  font-size: 0.875rem;
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  min-height: var(--tap);
+  padding: 8px 12px;
+  color: var(--text);
+  font: inherit; /* 16px keeps iOS from zooming in on focus */
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+input[aria-invalid='true'] {
+  border-color: var(--neg);
+}
+
+button {
+  min-height: var(--tap);
+  padding: 8px 16px;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  color: var(--primary-ink);
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.btn-danger {
+  color: var(--neg);
+  border-color: var(--neg);
+}
+
+/* ---- Wider screens only get more breathing room; the column stays 640px ---- */
+
+@media (min-width: 641px) {
+  .app__main {
+    padding: 24px;
+  }
+
+  .app {
+    border-inline: 1px solid var(--border);
+  }
+}

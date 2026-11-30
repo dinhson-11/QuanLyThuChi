@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -15,6 +16,9 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 public class GlobalExceptionHandler {
 
 	static final String INVALID_DATA = "Dữ liệu không hợp lệ";
+
+	private static final Map<String, String> MISSING_PARAMETER = Map.of("from", "Thiếu ngày bắt đầu", "to",
+			"Thiếu ngày kết thúc");
 
 	@ExceptionHandler(MethodArgumentNotValidException.class)
 	ResponseEntity<ApiError> handleValidation(MethodArgumentNotValidException ex) {
@@ -27,6 +31,13 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler({ HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class })
 	ResponseEntity<ApiError> handleUnreadable() {
 		return ResponseEntity.badRequest().body(ApiError.of(INVALID_DATA));
+	}
+
+	@ExceptionHandler(MissingServletRequestParameterException.class)
+	ResponseEntity<ApiError> handleMissingParameter(MissingServletRequestParameterException ex) {
+		String name = ex.getParameterName();
+		String message = MISSING_PARAMETER.getOrDefault(name, "Thiếu tham số " + name);
+		return ResponseEntity.badRequest().body(new ApiError(INVALID_DATA, Map.of(name, message)));
 	}
 
 	@ExceptionHandler(BadRequestException.class)

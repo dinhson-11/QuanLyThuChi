@@ -1,0 +1,21 @@
+# Brainstorm mockups
+.superpowers/
+
+# Real and dev data (never commit money records)
+data/
+data-dev/
+
+# Backend build
+backend/target/
+backend/src/main/resources/static/
+
+# Frontend build
+frontend/node_modules/
+frontend/dist/
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db

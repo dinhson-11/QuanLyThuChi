@@ -1,9 +1,21 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from './App'
+import { mockApi } from './test/mockApi'
 import { renderWithProviders } from './test/utils'
 
+const ENTRY_HEADING = /^Hôm nay \d{2}\/\d{2}\/\d{4}$/
+
 describe('App', () => {
+  // The entry page loads its data on mount; answer every call it makes.
+  beforeEach(() => {
+    mockApi({
+      'GET /api/v1/categories': () => [],
+      'GET /api/v1/transactions': () => [],
+      'GET /api/v1/summary': () => ({ budget: null }),
+    })
+  })
+
   it('rendersNavLinks', () => {
     renderWithProviders(<App />)
 
@@ -17,7 +29,7 @@ describe('App', () => {
   it('showsTheEntryPageAtTheRootAndMarksItsLinkCurrent', () => {
     renderWithProviders(<App />)
 
-    expect(screen.getByRole('heading', { name: 'Nhập' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: ENTRY_HEADING })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Nhập' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'Xem' })).not.toHaveAttribute('aria-current')
   })
@@ -43,6 +55,6 @@ describe('App', () => {
   it('sendsUnknownUrlsToTheEntryPage', () => {
     renderWithProviders(<App />, { route: '/khong-co' })
 
-    expect(screen.getByRole('heading', { name: 'Nhập' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: ENTRY_HEADING })).toBeInTheDocument()
   })
 })

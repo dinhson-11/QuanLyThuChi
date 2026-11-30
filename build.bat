@@ -8,6 +8,7 @@ set "PAUSE_AT_END="
 echo %cmdcmdline%| findstr /L /C:"/c \"\"" >nul
 if not errorlevel 1 set "PAUSE_AT_END=1"
 
+echo Luu y: neu ung dung dang chay thi dong cua so "ThuChi" truoc khi build, vi jar dang bi giu mo.
 echo [1/2] Build frontend...
 cd /d "%~dp0frontend"
 if errorlevel 1 goto fail

@@ -12,9 +12,9 @@ import type { SaveResult, Transaction, TransactionRequest } from '../../api/type
 import BudgetBar from '../../components/BudgetBar'
 import { useToasts } from '../../components/Toasts'
 import TransactionList from '../../components/TransactionList'
-import { todayIso } from '../../lib/dates'
 import { formatDate, formatVnd, periodTitle } from '../../lib/format'
 import { validDate, validId } from '../../lib/params'
+import { useToday } from '../../lib/useToday'
 import TransactionForm from './TransactionForm'
 
 const DATE_PARAM = 'ngay'
@@ -28,7 +28,7 @@ export default function EntryPage() {
   const [params, setParams] = useSearchParams()
   const { showWarnings, showError } = useToasts()
 
-  const today = todayIso()
+  const today = useToday()
   const date = validDate(params.get(DATE_PARAM)) ?? today
   const editId = validId(params.get(EDIT_PARAM))
 
@@ -135,11 +135,7 @@ export default function EntryPage() {
           <h2>{`Các khoản ngày ${formatDate(date).slice(0, 5)}`}</h2>
           <span className="muted">{`Chi: ${formatVnd(expense)} · Thu: ${formatVnd(income)}`}</span>
         </div>
-        {dayTransactions.isError ? (
-          <p className="neg">Không tải được các khoản</p>
-        ) : dayTransactions.isPending ? (
-          <p className="muted">Đang tải…</p>
-        ) : (
+        {dayTransactions.data ? (
           <TransactionList
             items={items}
             onEdit={(t) =>
@@ -149,6 +145,10 @@ export default function EntryPage() {
             }
             onDelete={(t) => void handleDelete(t)}
           />
+        ) : dayTransactions.isError ? (
+          <p className="neg">Không tải được các khoản</p>
+        ) : (
+          <p className="muted">Đang tải…</p>
         )}
       </section>
     </>

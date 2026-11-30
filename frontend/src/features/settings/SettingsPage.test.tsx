@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Budget, Category } from '../../api/types'
 import { jsonResponse, mockApi, type MockHandler } from '../../test/mockApi'
-import { renderWithProviders } from '../../test/utils'
+import { refetchAndSettle, renderWithProviders } from '../../test/utils'
 import SettingsPage from './SettingsPage'
 
 function category(overrides: Partial<Category> & Pick<Category, 'id' | 'name'>): Category {
@@ -160,7 +160,6 @@ describe('SettingsPage categories', () => {
 
     expect(confirm).toHaveBeenCalledWith('Xóa chủ đề này?')
     await waitFor(() => expect(writes(calls).map((call) => `${call.method} ${call.url.pathname}`)).toEqual(['DELETE /api/v1/categories/2']))
-    confirm.mockRestore()
   })
 
   it('deleteDoesNothingWhenTheConfirmationIsDeclined', async () => {
@@ -172,12 +171,11 @@ describe('SettingsPage categories', () => {
 
     expect(confirm).toHaveBeenCalledWith('Xóa chủ đề này?')
     expect(writes(calls)).toHaveLength(0)
-    confirm.mockRestore()
   })
 
   it('deleteShowsTheServerMessageAsAToastOnConflict', async () => {
     const user = userEvent.setup()
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
     setup({
       extra: {
         'DELETE /api/v1/categories/2': () =>
@@ -188,7 +186,6 @@ describe('SettingsPage categories', () => {
     await user.click((await row('Đi lại')).getByRole('button', { name: 'Xóa' }))
 
     expect(await screen.findByText('Chủ đề đã có khoản ghi, chỉ có thể ẩn')).toBeInTheDocument()
-    confirm.mockRestore()
   })
 
   it('hideTogglesViaPut', async () => {
@@ -400,5 +397,29 @@ describe('SettingsPage categories', () => {
 
     expect(screen.queryByLabelText('Tên')).not.toBeInTheDocument()
     expect(writes(calls)).toHaveLength(0)
+  })
+})
+
+describe('SettingsPage when a refresh of the categories fails', () => {
+  it('keepsTheLoadedListAndAnOpenFormWithItsTypedInput', async () => {
+    const user = userEvent.setup()
+    let fail = false
+    const { queryClient } = setup({
+      extra: {
+        'GET /api/v1/categories': () =>
+          fail ? jsonResponse({ message: 'Lỗi máy chủ', fieldErrors: {} }, 500) : [food, travel, salary, bonus],
+      },
+    })
+    await row('Ăn uống')
+    await user.click(screen.getByRole('button', { name: 'Thêm chủ đề' }))
+    await user.type(screen.getByLabelText('Tên'), 'Cà phê')
+
+    fail = true
+    await refetchAndSettle(queryClient, 'categories')
+
+    expect(queryClient.getQueryState(['categories'])?.status).toBe('error')
+    expect(screen.queryByText('Không tải được danh sách chủ đề')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('listitem')).toHaveLength(4)
+    expect(screen.getByLabelText('Tên')).toHaveValue('Cà phê')
   })
 })

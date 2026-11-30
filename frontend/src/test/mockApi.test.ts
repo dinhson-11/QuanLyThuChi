@@ -49,6 +49,5 @@ describe('mockApi', () => {
     })
     expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('GET /api/v1/categories'))
     expect(calls).toHaveLength(1)
-    consoleError.mockRestore()
   })
 })

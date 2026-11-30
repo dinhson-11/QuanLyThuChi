@@ -262,17 +262,18 @@ export default function CategoryManager() {
   const [editing, setEditing] = useState<Editing>(null)
   const busy = save.isPending || remove.isPending
 
-  if (categories.isError) {
-    return (
-      <div className="card">
-        <p className="neg">Không tải được danh sách chủ đề</p>
-        <button type="button" onClick={() => void categories.refetch()}>
-          Thử lại
-        </button>
-      </div>
-    )
-  }
+  // The error card is for a list that never loaded. A failed refresh keeps the list (and an open form) on screen.
   if (!categories.data) {
+    if (categories.isError) {
+      return (
+        <div className="card">
+          <p className="neg">Không tải được danh sách chủ đề</p>
+          <button type="button" onClick={() => void categories.refetch()}>
+            Thử lại
+          </button>
+        </div>
+      )
+    }
     return <p className="muted">Đang tải…</p>
   }
   const all = categories.data

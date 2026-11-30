@@ -1,11 +1,11 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes, useLocation } from 'react-router'
 import type { CategoryAmount, PeriodRow, SaveResult, Summary, Transaction } from '../../api/types'
 import type { Period } from '../../lib/dates'
 import { todayIso } from '../../lib/dates'
 import { jsonResponse, mockApi, type MockHandler } from '../../test/mockApi'
-import { renderWithProviders } from '../../test/utils'
+import { refetchAndSettle, renderWithProviders } from '../../test/utils'
 import ViewPage from './ViewPage'
 
 function category(overrides: Partial<CategoryAmount>): CategoryAmount {
@@ -293,6 +293,45 @@ describe('ViewPage', () => {
     })
   })
 
+  describe('when the day changes while the page stays open', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    // Timers are faked too, but the clock keeps ticking, so react-query still makes progress.
+    function startAtEndOfNovember() {
+      vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+      vi.setSystemTime(new Date(2026, 10, 30, 23, 59, 0))
+    }
+
+    const pastMidnight = () =>
+      act(async () => {
+        await vi.advanceTimersByTimeAsync(2 * 60 * 1000)
+      })
+
+    it('movesTheDefaultDateToTheNewDay', async () => {
+      startAtEndOfNovember()
+      const { calls } = setup('/xem?kieu=ngay')
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Thứ 2, 30/11/2026')
+      await expectSummary(calls, 'DAY', '2026-11-30')
+
+      await pastMidnight()
+
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Thứ 3, 01/12/2026')
+      await expectSummary(calls, 'DAY', '2026-12-01')
+    })
+
+    it('keepsAnExplicitDateParam', async () => {
+      startAtEndOfNovember()
+      setup('/xem?kieu=ngay&ngay=2026-11-28')
+      await screen.findByRole('region', { name: 'Tổng hợp' })
+
+      await pastMidnight()
+
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Thứ 7, 28/11/2026')
+    })
+  })
+
   describe('month', () => {
     it('listsDaysWithCountAndExpense', async () => {
       setup(MONTH_ROUTE)
@@ -540,7 +579,6 @@ describe('ViewPage', () => {
       // The lists are refreshed after the delete.
       await waitFor(() => expect(summaryRequests(calls).length).toBeGreaterThan(1))
       expect(transactionRequests(calls).length).toBeGreaterThan(1)
-      confirm.mockRestore()
     })
 
     it('deleteDoesNothingWhenDeclined', async () => {
@@ -552,12 +590,11 @@ describe('ViewPage', () => {
 
       expect(confirm).toHaveBeenCalledWith('Xóa khoản này?')
       expect(calls.filter((call) => call.method === 'DELETE')).toHaveLength(0)
-      confirm.mockRestore()
     })
 
     it('failedDeleteShowsTheErrorMessage', async () => {
       const user = userEvent.setup()
-      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+      vi.spyOn(window, 'confirm').mockReturnValue(true)
       setup(DAY_ROUTE, {
         transactions: [tx()],
         extra: { 'DELETE /api/v1/transactions/42': () => jsonResponse({ message: 'Khoản không còn tồn tại', fieldErrors: {} }, 404) },
@@ -566,7 +603,6 @@ describe('ViewPage', () => {
       await user.click(await screen.findByRole('button', { name: 'Xóa Ăn uống' }))
 
       expect(await screen.findByText('Khoản không còn tồn tại')).toBeInTheDocument()
-      confirm.mockRestore()
     })
   })
 
@@ -617,6 +653,43 @@ describe('ViewPage', () => {
       })
 
       expect(await screen.findByText('Không đọc được các khoản')).toBeInTheDocument()
+    })
+
+    it('aFailedRefreshKeepsShowingTheSummaryAlreadyLoaded', async () => {
+      let fail = false
+      const { queryClient } = setup(MONTH_ROUTE, {
+        extra: {
+          'GET /api/v1/summary': () =>
+            fail ? jsonResponse({ message: 'Máy chủ đang bảo trì', fieldErrors: {} }, 500) : monthSummary(),
+        },
+      })
+      await screen.findByRole('region', { name: 'Tổng hợp' })
+
+      fail = true
+      await refetchAndSettle(queryClient, 'summary')
+
+      expect(queryClient.getQueryState(['summary', 'MONTH', '2026-11-30'])?.status).toBe('error')
+      expect(screen.queryByText('Máy chủ đang bảo trì')).not.toBeInTheDocument()
+      expect(screen.getByRole('region', { name: 'Tổng hợp' })).toBeInTheDocument()
+      expect(screen.getByRole('region', { name: 'Danh sách' })).toBeInTheDocument()
+    })
+
+    it('aFailedRefreshKeepsShowingTheTransactionsAlreadyLoaded', async () => {
+      let fail = false
+      const { queryClient } = setup('/xem?kieu=ngay&ngay=2026-11-28', {
+        extra: {
+          'GET /api/v1/transactions': () =>
+            fail ? jsonResponse({ message: 'Không đọc được các khoản', fieldErrors: {} }, 500) : [tx()],
+        },
+      })
+      await screen.findByText(/Phở Thìn/)
+
+      fail = true
+      await refetchAndSettle(queryClient, 'transactions')
+
+      expect(queryClient.getQueryState(['transactions', { from: '2026-11-28', to: '2026-11-28' }])?.status).toBe('error')
+      expect(screen.queryByText('Không đọc được các khoản')).not.toBeInTheDocument()
+      expect(screen.getByText(/Phở Thìn/)).toBeInTheDocument()
     })
   })
 })

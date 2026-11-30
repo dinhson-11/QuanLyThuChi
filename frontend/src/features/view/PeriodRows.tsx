@@ -52,20 +52,22 @@ function Transactions({
   }
 
   let body
-  if (transactions.isError) {
+  // Loaded data wins over a failed refresh: the error shows only when there is nothing else to show.
+  if (transactions.data) {
+    body =
+      transactions.data.length === 0 ? (
+        <p className="muted">{EMPTY}</p>
+      ) : (
+        <TransactionList
+          items={transactions.data}
+          onEdit={(t) => void navigate(`/?ngay=${t.date}&sua=${t.id}`)}
+          onDelete={(t) => void handleDelete(t)}
+        />
+      )
+  } else if (transactions.isError) {
     body = <p className="neg">{transactions.error.message}</p>
-  } else if (transactions.isPending) {
-    body = <p className="muted">Đang tải…</p>
-  } else if (transactions.data.length === 0) {
-    body = <p className="muted">{EMPTY}</p>
   } else {
-    body = (
-      <TransactionList
-        items={transactions.data}
-        onEdit={(t) => void navigate(`/?ngay=${t.date}&sua=${t.id}`)}
-        onDelete={(t) => void handleDelete(t)}
-      />
-    )
+    body = <p className="muted">Đang tải…</p>
   }
 
   return (

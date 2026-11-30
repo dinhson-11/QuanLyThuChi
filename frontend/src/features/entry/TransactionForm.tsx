@@ -3,6 +3,7 @@ import { ApiError } from '../../api/client'
 import type { Category, CategoryType, Transaction, TransactionRequest } from '../../api/types'
 import AmountInput from '../../components/AmountInput'
 import CategoryChips from '../../components/CategoryChips'
+import { plausibleDate } from '../../lib/params'
 import { parseAmount } from '../../lib/parseAmount'
 
 interface TransactionFormProps {
@@ -83,6 +84,14 @@ export default function TransactionForm({
   const [values, setValues] = useState(() => valuesFor(editing))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
+  // A date field being typed into reports half-typed values (a year of 0002, 0020, ...). Those stay here, as a draft;
+  // only a real date with a plausible year goes to the parent. A new `date` from the parent replaces the draft.
+  const [dateDraft, setDateDraft] = useState<string | null>(null)
+  const [seenDate, setSeenDate] = useState(date)
+  if (seenDate !== date) {
+    setSeenDate(date)
+    setDateDraft(null)
+  }
   // `saving` only changes on the next render; the ref closes the gap in which a second click or Enter gets through.
   const savingRef = useRef(false)
   const amountRef = useRef<HTMLInputElement>(null)
@@ -112,6 +121,10 @@ export default function TransactionForm({
 
   async function submit() {
     if (savingRef.current) {
+      return
+    }
+    if (dateDraft !== null && plausibleDate(dateDraft) === null) {
+      setErrors({ date: 'Ngày không hợp lệ' })
       return
     }
     const amount = parseAmount(values.amount)
@@ -194,12 +207,20 @@ export default function TransactionForm({
           <input
             id={dateId}
             type="date"
-            value={date}
+            value={dateDraft ?? date}
             aria-invalid={errors.date !== undefined}
             onChange={(event) => {
-              if (event.target.value !== '') {
-                onDateChange(event.target.value)
-                setErrors((current) => without(current, 'date'))
+              const typed = event.target.value
+              setDateDraft(typed)
+              setErrors((current) => without(current, 'date'))
+              if (plausibleDate(typed) !== null) {
+                onDateChange(typed)
+              }
+            }}
+            onBlur={() => {
+              // Left half-typed: go back to the date that is in effect rather than keep showing one that is not.
+              if (dateDraft !== null && plausibleDate(dateDraft) === null) {
+                setDateDraft(null)
               }
             }}
           />

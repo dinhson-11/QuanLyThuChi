@@ -1,8 +1,8 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { BudgetStatus, BudgetUsage, Category, SaveResult, Summary, Transaction } from '../../api/types'
 import { jsonResponse, mockApi, type MockHandler } from '../../test/mockApi'
-import { renderWithProviders } from '../../test/utils'
+import { refetchAndSettle, renderWithProviders } from '../../test/utils'
 import EntryPage from './EntryPage'
 
 const categories: Category[] = [
@@ -312,7 +312,6 @@ describe('EntryPage', () => {
     expect(confirm).toHaveBeenCalledWith('Xóa khoản này?')
     expect(await screen.findByText(message)).toBeInTheDocument()
     expect(calls.filter((call) => call.method === 'DELETE')).toHaveLength(1)
-    confirm.mockRestore()
   })
 
   it('deleteDoesNothingWhenTheConfirmationIsDeclined', async () => {
@@ -324,12 +323,11 @@ describe('EntryPage', () => {
 
     expect(confirm).toHaveBeenCalledWith('Xóa khoản này?')
     expect(calls.filter((call) => call.method === 'DELETE')).toHaveLength(0)
-    confirm.mockRestore()
   })
 
   it('deletingTheTransactionBeingEditedLeavesEditMode', async () => {
     const user = userEvent.setup()
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
     let deleted = false
     setup('/?ngay=2026-11-28&sua=42', {
       items: () => (deleted ? [] : [tx()]),
@@ -345,7 +343,6 @@ describe('EntryPage', () => {
 
     expect(await screen.findByRole('button', { name: 'Lưu' })).toBeInTheDocument()
     expect(amountInput()).toHaveValue('')
-    confirm.mockRestore()
   })
 
   it('showsTheServerMessageAsAToastAndKeepsTheInputsWhenThereAreNoFieldErrors', async () => {
@@ -399,5 +396,90 @@ describe('EntryPage', () => {
     await user.click(screen.getByRole('button', { name: 'Thử lại' }))
 
     expect(await screen.findByRole('button', { name: 'Ăn uống' })).toBeInTheDocument()
+  })
+})
+
+describe('EntryPage when the day changes while the page stays open', () => {
+  // Timers are faked too, but the clock keeps ticking, so react-query and user-event still make progress.
+  function startAt(hour: number, minute: number) {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+    vi.setSystemTime(new Date(2026, 10, 30, hour, minute, 0))
+  }
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const heading = () => screen.getByRole('heading', { level: 1 })
+
+  it('movesTheDefaultDateToTheNewDayAtMidnightAndSavesToIt', async () => {
+    startAt(23, 59)
+    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
+    const { calls } = setup('/', {
+      extra: { 'POST /api/v1/transactions': () => jsonResponse(saved(tx({ id: 7, date: '2026-12-01' })), 201) },
+    })
+    await screen.findByRole('button', { name: 'Ăn uống' })
+    expect(heading()).toHaveTextContent('Hôm nay 30/11/2026')
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2 * 60 * 1000)
+    })
+
+    expect(heading()).toHaveTextContent('Hôm nay 01/12/2026')
+    expect(screen.getByLabelText('Ngày')).toHaveValue('2026-12-01')
+    await fillAndSave(user)
+    await waitFor(() => expect(posts(calls)).toHaveLength(1))
+    expect(posts(calls)[0].body).toMatchObject({ date: '2026-12-01' })
+  })
+
+  it.each(['visibilitychange', 'focus'])('catchesUpOnA_%s_EventAfterTheClockMovedOn', async (eventName) => {
+    startAt(22, 0)
+    setup('/')
+    await screen.findByRole('button', { name: 'Ăn uống' })
+    expect(heading()).toHaveTextContent('Hôm nay 30/11/2026')
+
+    // A sleeping machine runs no timers: the clock is simply a day later when the tab is looked at again.
+    vi.setSystemTime(new Date(2026, 11, 1, 7, 30, 0))
+    act(() => {
+      if (eventName === 'focus') {
+        window.dispatchEvent(new Event('focus'))
+      } else {
+        document.dispatchEvent(new Event('visibilitychange'))
+      }
+    })
+
+    expect(heading()).toHaveTextContent('Hôm nay 01/12/2026')
+  })
+
+  it('keepsAnExplicitDateParamWhenTheDayChanges', async () => {
+    startAt(23, 59)
+    setup('/?ngay=2026-11-28')
+    await screen.findByRole('button', { name: 'Ăn uống' })
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2 * 60 * 1000)
+    })
+
+    expect(heading()).toHaveTextContent('Thứ 7, 28/11/2026')
+    expect(screen.getByLabelText('Ngày')).toHaveValue('2026-11-28')
+  })
+})
+
+describe('EntryPage when a refresh of the day list fails', () => {
+  it('keepsShowingTheListAlreadyLoaded', async () => {
+    let fail = false
+    const { queryClient } = setup('/?ngay=2026-11-28', {
+      extra: {
+        'GET /api/v1/transactions': () =>
+          fail ? jsonResponse({ message: 'Lỗi máy chủ', fieldErrors: {} }, 500) : [tx()],
+      },
+    })
+    await screen.findByText(/Phở Thìn/)
+
+    fail = true
+    await refetchAndSettle(queryClient, 'transactions')
+
+    expect(queryClient.getQueryState(['transactions', { from: '2026-11-28', to: '2026-11-28' }])?.status).toBe('error')
+    expect(screen.queryByText('Không tải được các khoản')).not.toBeInTheDocument()
+    expect(screen.getByText(/Phở Thìn/)).toBeInTheDocument()
   })
 })

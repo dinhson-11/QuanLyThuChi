@@ -1,8 +1,9 @@
 import { useSearchParams } from 'react-router'
 import { useSummary } from '../../api/hooks'
-import { shiftDate, todayIso, type Period } from '../../lib/dates'
+import { shiftDate, type Period } from '../../lib/dates'
 import { periodTitle } from '../../lib/format'
 import { validDate, validId } from '../../lib/params'
+import { useToday } from '../../lib/useToday'
 import CategoryBars from './CategoryBars'
 import PeriodRows from './PeriodRows'
 import SummaryCards from './SummaryCards'
@@ -33,7 +34,8 @@ export default function ViewPage() {
   const [params, setParams] = useSearchParams()
 
   const period = periodOf(params.get(VIEW_PARAM))
-  const date = validDate(params.get(DATE_PARAM)) ?? todayIso()
+  const today = useToday()
+  const date = validDate(params.get(DATE_PARAM)) ?? today
   const categoryId = validId(params.get(CATEGORY_PARAM))
 
   const summary = useSummary(period, date)
@@ -55,12 +57,9 @@ export default function ViewPage() {
     })
   }
 
+  // Loaded data wins over a failed refresh: the error shows only when there is nothing else to show.
   let content
-  if (summary.isError) {
-    content = <p className="neg">{summary.error.message}</p>
-  } else if (summary.isPending) {
-    content = <p className="muted">Đang tải…</p>
-  } else {
+  if (summary.data) {
     const { expenseByCategory, incomeByCategory, rows } = summary.data
     const selected = [...expenseByCategory, ...incomeByCategory].find((c) => c.categoryId === categoryId)
     content = (
@@ -86,6 +85,10 @@ export default function ViewPage() {
         </section>
       </>
     )
+  } else if (summary.isError) {
+    content = <p className="neg">{summary.error.message}</p>
+  } else {
+    content = <p className="muted">Đang tải…</p>
   }
 
   return (
@@ -125,7 +128,7 @@ export default function ViewPage() {
       </div>
 
       <div className="view-actions">
-        <button type="button" onClick={() => show(period, todayIso())}>
+        <button type="button" onClick={() => show(period, today)}>
           Hôm nay
         </button>
         <a className="button-link" href={`/api/v1/export?period=${period}&date=${date}`} download>

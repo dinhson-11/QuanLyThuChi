@@ -19,5 +19,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
     globals: true,
+    // Spies (window.confirm, console.error, ...) are put back before every test, so one that fails mid-way cannot leak.
+    restoreMocks: true,
   },
 })

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render } from '@testing-library/react'
+import { act, render } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router'
 import { ToastProvider } from '../components/Toasts'
@@ -15,4 +15,13 @@ export function renderWithProviders(ui: ReactElement, { route = '/' }: { route?:
     </QueryClientProvider>,
   )
   return { ...result, queryClient }
+}
+
+/** Refetches the queries under `key` and lets the page react to the result, a failed one included. */
+export async function refetchAndSettle(queryClient: QueryClient, key: string) {
+  await act(async () => {
+    await queryClient.invalidateQueries({ queryKey: [key] })
+    // react-query tells the components about a result from a timer, a moment after the fetch itself is done.
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
 }

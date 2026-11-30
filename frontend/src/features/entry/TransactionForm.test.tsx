@@ -344,6 +344,93 @@ describe('TransactionForm', () => {
     expect(onDateChange).toHaveBeenCalledWith('2026-11-28')
   })
 
+  describe('typing a date with the keyboard', () => {
+    // Chrome reports every partial year while it is typed: 2, 20, 202, 2026 arrive as 0002-…, 0020-…, 0202-…, 2026-….
+    it('keepsAPartialYearAsADraftWithoutReportingItAndReportsTheCompleteDate', () => {
+      const { onDateChange } = renderForm()
+      const dateInput = screen.getByLabelText('Ngày')
+
+      fireEvent.change(dateInput, { target: { value: '0002-11-28' } })
+      fireEvent.change(dateInput, { target: { value: '0020-11-28' } })
+      fireEvent.change(dateInput, { target: { value: '0202-11-28' } })
+
+      expect(onDateChange).not.toHaveBeenCalled()
+      expect(dateInput).toHaveValue('0202-11-28')
+
+      fireEvent.change(dateInput, { target: { value: '2026-11-28' } })
+
+      expect(onDateChange).toHaveBeenCalledTimes(1)
+      expect(onDateChange).toHaveBeenCalledWith('2026-11-28')
+      expect(dateInput).toHaveValue('2026-11-28')
+    })
+
+    it('keepsAnIncompleteDateAsADraftAndLeavesItAloneWhileTyping', () => {
+      const { onDateChange } = renderForm()
+      const dateInput = screen.getByLabelText('Ngày')
+
+      fireEvent.change(dateInput, { target: { value: '' } })
+
+      expect(onDateChange).not.toHaveBeenCalled()
+      expect(dateInput).toHaveValue('')
+    })
+
+    it('restoresTheCommittedDateOnBlurWhenTheDraftCannotBeCommitted', () => {
+      const { onDateChange } = renderForm()
+      const dateInput = screen.getByLabelText('Ngày')
+
+      fireEvent.change(dateInput, { target: { value: '0002-11-28' } })
+      fireEvent.blur(dateInput)
+
+      expect(onDateChange).not.toHaveBeenCalled()
+      expect(dateInput).toHaveValue('2026-11-30')
+
+      fireEvent.change(dateInput, { target: { value: '' } })
+      fireEvent.blur(dateInput)
+
+      expect(dateInput).toHaveValue('2026-11-30')
+    })
+
+    it.each(['1899-12-31', '2101-01-01'])('doesNotReportTheImplausibleYear %s', (value) => {
+      const { onDateChange } = renderForm()
+
+      fireEvent.change(screen.getByLabelText('Ngày'), { target: { value } })
+
+      expect(onDateChange).not.toHaveBeenCalled()
+    })
+
+    it.each(['1900-01-01', '2100-12-31'])('reportsTheBoundaryDate %s', (value) => {
+      const { onDateChange } = renderForm()
+
+      fireEvent.change(screen.getByLabelText('Ngày'), { target: { value } })
+
+      expect(onDateChange).toHaveBeenCalledWith(value)
+    })
+
+    it('showsANewDateFromTheParentOverAnOldDraft', () => {
+      const props = { categories, onDateChange: vi.fn(), onSubmit: vi.fn(), onCancelEdit: vi.fn(), editing: null }
+      const { rerender } = render(<TransactionForm {...props} date="2026-11-30" />)
+      fireEvent.change(screen.getByLabelText('Ngày'), { target: { value: '0002-11-28' } })
+
+      rerender(<TransactionForm {...props} date="2026-12-01" />)
+
+      expect(screen.getByLabelText('Ngày')).toHaveValue('2026-12-01')
+    })
+
+    it('doesNotSaveWithAnUnfinishedDateButAsksForAValidOne', async () => {
+      const user = userEvent.setup()
+      const { onSubmit } = renderForm()
+      await user.type(amountInput(), '45k')
+      await user.click(chip('Ăn uống'))
+
+      fireEvent.change(screen.getByLabelText('Ngày'), { target: { value: '0002-11-28' } })
+      fireEvent.submit(screen.getByLabelText('Ngày').closest('form')!)
+
+      expect(onSubmit).not.toHaveBeenCalled()
+      expect(screen.getByText('Ngày không hợp lệ')).toBeInTheDocument()
+      expect(screen.getByLabelText('Ngày')).toBeInvalid()
+    })
+  })
+
   it('showsServerFieldErrorsNextToTheirFieldsAndKeepsTheInputs', async () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn().mockRejectedValue(

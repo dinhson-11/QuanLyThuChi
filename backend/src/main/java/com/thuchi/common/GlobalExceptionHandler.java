@@ -18,7 +18,10 @@ public class GlobalExceptionHandler {
 	static final String INVALID_DATA = "Dữ liệu không hợp lệ";
 
 	private static final Map<String, String> MISSING_PARAMETER = Map.of("from", "Thiếu ngày bắt đầu", "to",
-			"Thiếu ngày kết thúc");
+			"Thiếu ngày kết thúc", "period", "Thiếu kỳ báo cáo", "date", "Thiếu ngày");
+
+	private static final Map<String, String> INVALID_PARAMETER = Map.of("period",
+			"Kỳ báo cáo phải là DAY, MONTH hoặc YEAR", "date", "Ngày không hợp lệ");
 
 	@ExceptionHandler(MethodArgumentNotValidException.class)
 	ResponseEntity<ApiError> handleValidation(MethodArgumentNotValidException ex) {
@@ -28,9 +31,16 @@ public class GlobalExceptionHandler {
 		return ResponseEntity.badRequest().body(new ApiError(INVALID_DATA, fieldErrors));
 	}
 
-	@ExceptionHandler({ HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class })
+	@ExceptionHandler(HttpMessageNotReadableException.class)
 	ResponseEntity<ApiError> handleUnreadable() {
 		return ResponseEntity.badRequest().body(ApiError.of(INVALID_DATA));
+	}
+
+	@ExceptionHandler(MethodArgumentTypeMismatchException.class)
+	ResponseEntity<ApiError> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+		String message = INVALID_PARAMETER.get(ex.getName());
+		return ResponseEntity.badRequest()
+				.body(message == null ? ApiError.of(INVALID_DATA) : new ApiError(INVALID_DATA, Map.of(ex.getName(), message)));
 	}
 
 	@ExceptionHandler(MissingServletRequestParameterException.class)

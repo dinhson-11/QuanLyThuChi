@@ -15,7 +15,7 @@ Chạy `build.bat` ở thư mục gốc dự án (double-click hoặc gõ trong 
 1. build frontend vào `backend/src/main/resources/static`;
 2. chạy `mvnw.cmd package` (kèm toàn bộ test backend) để ra `backend/target/thuchi.jar`.
 
-Script dừng ngay nếu một bước bị lỗi. Chỉ cần build lại khi mã nguồn thay đổi.
+Script dừng ngay nếu một bước bị lỗi và báo `BUILD LOI` (thành công thì báo `Xong`). Khi double-click, cửa sổ chờ bạn bấm một phím sau khi xong để kịp đọc kết quả; khi gõ trong cmd thì không chờ. Nếu build lỗi, `backend/target/thuchi.jar` cũ (nếu có) vẫn là bản cũ, nên đừng coi là đã cập nhật. Chỉ cần build lại khi mã nguồn thay đổi.
 
 ## Chạy hằng ngày
 
@@ -23,6 +23,7 @@ Double-click `start.bat`. File này chạy jar đã build sẵn rồi mở trìn
 
 - Nếu ứng dụng đang chạy rồi (cổng 8080 đã mở), `start.bat` chỉ mở trình duyệt, không chạy thêm bản thứ hai.
 - Nếu chưa có jar, script nhắc chạy `build.bat` trước.
+- Nếu ứng dụng không lên được (chưa cài Java 21, sai phiên bản Java, dữ liệu đang bị một bản khác giữ...), cửa sổ "ThuChi" vẫn mở và hiện thông báo lỗi. Sau 60 giây `start.bat` cũng báo lỗi.
 - Dữ liệu thật nằm ở `data/thuchi` (tính từ thư mục gốc dự án, nơi `start.bat` chạy).
 
 ### Tắt ứng dụng

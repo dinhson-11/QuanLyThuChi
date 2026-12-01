@@ -349,6 +349,21 @@ class TransactionControllerTest {
 	}
 
 	@Test
+	void reducingIncomeCanPutTheMonthOver() throws Exception {
+		long salary = created(create(body(1_000_000, income("Lương"), "2026-11-01", null)));
+		insert(800_000, expense("Ăn uống"), "2026-11-10");
+
+		update(salary, body(500_000, income("Lương"), "2026-11-01", null))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.warnings.length()").value(1))
+				.andExpect(jsonPath("$.warnings[0].kind").value("MONTHLY"))
+				.andExpect(jsonPath("$.warnings[0].limit").value(500_000))
+				.andExpect(jsonPath("$.warnings[0].spent").value(800_000))
+				.andExpect(jsonPath("$.warnings[0].overBy").value(300_000))
+				.andExpect(jsonPath("$.warnings[0].message").value("Đã tiêu vượt số dư tháng 11 thêm 300.000đ"));
+	}
+
+	@Test
 	void movingIncomeWithinTheMonthReportsItOnce() throws Exception {
 		long salary = created(create(body(500_000, income("Lương"), "2026-11-01", null)));
 		insert(800_000, expense("Ăn uống"), "2026-11-10");

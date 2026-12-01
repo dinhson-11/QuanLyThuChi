@@ -42,6 +42,26 @@ describe('BudgetBar', () => {
     expect(screen.getByRole('progressbar').firstElementChild).toHaveStyle({ width: '100%' })
   })
 
+  it('keepsAValidProgressRangeWhenThereIsNothingToSpend', () => {
+    render(<BudgetBar label="Ngân sách tháng" spent={300000} limit={-500000} status="OVER" />)
+
+    const bar = screen.getByRole('progressbar', { name: 'Ngân sách tháng' })
+    const min = Number(bar.getAttribute('aria-valuemin'))
+    const max = Number(bar.getAttribute('aria-valuemax'))
+    const now = Number(bar.getAttribute('aria-valuenow'))
+    expect(min).toBe(0)
+    expect(max).toBeGreaterThan(min)
+    // a month already short of money reads as a full bar
+    expect(now).toBe(max)
+    expect(bar).toHaveAttribute('aria-valuetext', '300.000 / -500.000, vượt 800.000')
+  })
+
+  it('describesTheUsageInWords', () => {
+    render(<BudgetBar label="Ngân sách ngày" spent={185000} limit={200000} status="WARNING" />)
+
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', '185.000 / 200.000')
+  })
+
   it('fillsTheBarInProportionToTheSpending', () => {
     render(<BudgetBar label="Ngân sách ngày" spent={50000} limit={200000} status="NORMAL" />)
 

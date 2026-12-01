@@ -59,7 +59,9 @@ function Transactions({
     const onDelete = (t: Transaction) => void handleDelete(t)
     // Unfiltered, the day is split into income and expense; a category filter leaves only one of them.
     if (categoryId === null) {
-      body = <SplitTransactionList items={transactions.data} onEdit={onEdit} onDelete={onDelete} />
+      body = (
+        <SplitTransactionList items={transactions.data} onEdit={onEdit} onDelete={onDelete} headingLevel={2} />
+      )
     } else if (transactions.data.length === 0) {
       body = <p className="muted">{EMPTY}</p>
     } else {

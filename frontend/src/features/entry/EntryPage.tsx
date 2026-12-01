@@ -96,25 +96,31 @@ export default function EntryPage() {
 
   const dayBudget = daySummary.data?.budget
   const monthBudget = monthSummary.data?.budget
+
   // The money left at the end of the chosen day: everything before it plus that day's income minus its expenses.
+  // The line is always there, so the form below never jumps while another day loads.
   const balance = daySummary.data?.balance
+  let balanceValue
+  if (balance !== undefined) {
+    balanceValue = <strong className={balance < 0 ? 'neg' : undefined}>{formatVnd(balance)}</strong>
+  } else if (daySummary.isError) {
+    balanceValue = <span className="neg">Không tải được</span>
+  } else {
+    balanceValue = <span className="muted">…</span>
+  }
 
   return (
     <>
       <h1>{date === today ? `Hôm nay ${formatDate(date)}` : periodTitle('DAY', date)}</h1>
 
-      {(dayBudget || monthBudget || balance !== undefined) && (
-        <section className="card budget-bars" aria-label="Ngân sách">
-          {dayBudget && <BudgetBar label="Ngân sách ngày" {...dayBudget} />}
-          {monthBudget && <BudgetBar label="Ngân sách tháng" {...monthBudget} />}
-          {balance !== undefined && (
-            <p className="balance-line">
-              <span>Còn dư</span>
-              <strong className={balance < 0 ? 'neg' : undefined}>{formatVnd(balance)}</strong>
-            </p>
-          )}
-        </section>
-      )}
+      <section className="card budget-bars" aria-label="Ngân sách">
+        {dayBudget && <BudgetBar label="Ngân sách ngày" {...dayBudget} />}
+        {monthBudget && <BudgetBar label="Ngân sách tháng" {...monthBudget} />}
+        <p className="balance-line">
+          <span>Còn dư</span>
+          {balanceValue}
+        </p>
+      </section>
 
       {categories.data ? (
         <TransactionForm

@@ -43,6 +43,13 @@ describe('SplitTransactionList', () => {
     expect(income.compareDocumentPosition(expense) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
+  it('sectionTitlesAreLevelThreeUnlessToldOtherwise', () => {
+    setup([])
+
+    expect(screen.getByRole('heading', { level: 3, name: 'Khoản thu' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 3, name: 'Khoản chi' })).toBeInTheDocument()
+  })
+
   it('keepsTheGivenOrderWithinASection', () => {
     setup([food, salary, transport])
 

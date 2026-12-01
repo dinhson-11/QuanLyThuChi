@@ -106,3 +106,4 @@ Khi ứng dụng đang chạy, mở <http://localhost:8080/swagger-ui/index.html
 
 - `data/` và `data-dev/` không được đưa vào git (đã có trong `.gitignore`).
 - Thiết kế chi tiết: `docs/superpowers/specs/2026-11-30-thu-chi-ca-nhan-design.md`.
+- Thiết kế số dư cộng dồn và tách danh sách Thu / Chi (sửa đổi bản trên): `docs/superpowers/specs/2026-12-02-so-du-cong-don-design.md`.

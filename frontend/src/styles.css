@@ -406,6 +406,7 @@ button:disabled {
   font-weight: 600;
 }
 
+.tx-group__head h2,
 .tx-group__head h3 {
   margin: 0;
   font-size: 1rem;
@@ -518,6 +519,7 @@ button:disabled {
   outline-offset: 2px;
 }
 
+/* Two by two at every width: four across leaves about 110px a card, too narrow for amounts like -117.820.000đ */
 .summary-cards {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -678,11 +680,6 @@ button:disabled {
   border-color: var(--neg);
 }
 
-@media (min-width: 480px) {
-  .summary-cards {
-    grid-template-columns: repeat(4, 1fr);
-  }
-}
 
 /* ---- Settings page ---- */
 

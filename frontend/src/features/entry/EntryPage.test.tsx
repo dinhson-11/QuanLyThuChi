@@ -316,6 +316,27 @@ describe('EntryPage', () => {
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
   })
 
+  it('balanceLineHoldsItsPlaceWhileLoading', async () => {
+    setup('/?ngay=2026-11-30', { balance: 8580000 })
+
+    // before the day's summary arrives the line is already there, so nothing below it jumps
+    expect(screen.getByText('Còn dư').parentElement).toHaveTextContent('…')
+    await waitFor(() => expect(screen.getByText('Còn dư').parentElement).toHaveTextContent('8.580.000đ'))
+  })
+
+  it('balanceLineSaysWhenItCannotLoad', async () => {
+    setup('/?ngay=2026-11-30', {
+      extra: {
+        'GET /api/v1/summary': (url) =>
+          url.searchParams.get('period') === 'DAY'
+            ? jsonResponse({ message: 'Lỗi máy chủ', fieldErrors: {} }, 500)
+            : summary('MONTH', null),
+      },
+    })
+
+    await waitFor(() => expect(screen.getByText('Còn dư').parentElement).toHaveTextContent('Không tải được'))
+  })
+
   it('negativeBalanceIsRed', async () => {
     setup('/?ngay=2026-11-30', { balance: -200000 })
 

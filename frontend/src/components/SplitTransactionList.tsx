@@ -6,6 +6,8 @@ interface SplitTransactionListProps {
   items: Transaction[]
   onEdit: (transaction: Transaction) => void
   onDelete: (transaction: Transaction) => void
+  /** Level of the section titles: 3 under a list heading of its own (the default), 2 where the list has none. */
+  headingLevel?: 2 | 3
 }
 
 /** Thu first, then Chi; each section is a region named after its title. */
@@ -15,7 +17,8 @@ const SECTIONS: { type: CategoryType; title: string; emptyText: string; totalCla
 ]
 
 /** The transactions split into an income and an expense section, each with its own total, in the given order. */
-export default function SplitTransactionList({ items, onEdit, onDelete }: SplitTransactionListProps) {
+export default function SplitTransactionList({ items, onEdit, onDelete, headingLevel = 3 }: SplitTransactionListProps) {
+  const Heading = headingLevel === 2 ? 'h2' : 'h3'
   return (
     <>
       {SECTIONS.map(({ type, title, emptyText, totalClass }) => {
@@ -24,7 +27,7 @@ export default function SplitTransactionList({ items, onEdit, onDelete }: SplitT
         return (
           <section key={type} className="tx-group" aria-label={title}>
             <div className="tx-group__head">
-              <h3>{title}</h3>
+              <Heading>{title}</Heading>
               <span className={totalClass}>{`Tổng ${formatVnd(total)}`}</span>
             </div>
             <TransactionList items={own} onEdit={onEdit} onDelete={onDelete} emptyText={emptyText} />

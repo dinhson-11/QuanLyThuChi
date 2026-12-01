@@ -592,6 +592,14 @@ describe('ViewPage', () => {
       expect(screen.queryByRole('button', { name: 'Bỏ lọc' })).not.toBeInTheDocument()
     })
 
+    it('daySectionsAreTopLevelHeadingsLikeTheCategoryGroups', async () => {
+      setup(DAY_ROUTE, { transactions: [tx()] })
+
+      // the list has no heading of its own, so its sections sit beside "Chi theo chủ đề", not under it
+      expect(await screen.findByRole('heading', { level: 2, name: 'Khoản thu' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 2, name: 'Khoản chi' })).toBeInTheDocument()
+    })
+
     it('emptyDayShowsEmptyState', async () => {
       setup(DAY_ROUTE, { summaryOf: () => daySummary({ totalExpense: 0, balance: 0, budget: null, expenseByCategory: [] }) })
 

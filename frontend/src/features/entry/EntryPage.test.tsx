@@ -26,7 +26,7 @@ function tx(overrides: Partial<Transaction> = {}): Transaction {
   }
 }
 
-function summary(period: 'DAY' | 'MONTH', budget: BudgetUsage | null): Summary {
+function summary(period: 'DAY' | 'MONTH', budget: BudgetUsage | null, balance = 0): Summary {
   return {
     period,
     from: '2026-11-30',
@@ -34,7 +34,7 @@ function summary(period: 'DAY' | 'MONTH', budget: BudgetUsage | null): Summary {
     openingBalance: 0,
     totalIncome: 0,
     totalExpense: 0,
-    balance: 0,
+    balance,
     budget,
     expenseByCategory: [],
     incomeByCategory: [],
@@ -58,13 +58,14 @@ function setup(
     items = [] as Transaction[] | ((url: URL) => Transaction[]),
     day = null as BudgetUsage | null,
     month = null as BudgetUsage | null,
+    balance = 0,
     extra = {} as Record<string, MockHandler>,
   } = {},
 ) {
   const calls = mockApi({
     'GET /api/v1/categories': () => categories,
     'GET /api/v1/transactions': (url) => (typeof items === 'function' ? items(url) : items),
-    'GET /api/v1/summary': (url) => (url.searchParams.get('period') === 'DAY' ? summary('DAY', day) : summary('MONTH', month)),
+    'GET /api/v1/summary': (url) => (url.searchParams.get('period') === 'DAY' ? summary('DAY', day, balance) : summary('MONTH', month)),
     ...extra,
   })
   const view = renderWithProviders(<EntryPage />, { route })
@@ -287,13 +288,38 @@ describe('EntryPage', () => {
       ],
     })
 
-    expect(await screen.findByText('Chi: 125.000đ · Thu: 1.000.000đ')).toBeInTheDocument()
+    const expense = within(await screen.findByRole('region', { name: 'Khoản chi' }))
+    const income = within(screen.getByRole('region', { name: 'Khoản thu' }))
+    expect(await expense.findByText('Tổng 125.000đ')).toBeInTheDocument()
+    expect(income.getByText('Tổng 1.000.000đ')).toBeInTheDocument()
     expect(screen.getByText('Các khoản ngày 27/11')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Thứ 6, 27/11/2026')
-    const list = within(screen.getByRole('list'))
-    expect(list.getAllByRole('listitem')).toHaveLength(3)
-    expect(list.getByText('-45.000đ')).toBeInTheDocument()
-    expect(list.getByText('+1.000.000đ')).toBeInTheDocument()
+    expect(expense.getAllByRole('listitem')).toHaveLength(2)
+    expect(expense.getByText('-45.000đ')).toBeInTheDocument()
+    expect(income.getAllByRole('listitem')).toHaveLength(1)
+    expect(income.getByText('+1.000.000đ')).toBeInTheDocument()
+  })
+
+  it('anEmptyDayShowsBothEmptySections', async () => {
+    setup('/?ngay=2026-11-27')
+
+    expect(await screen.findByText('Chưa có khoản thu.')).toBeInTheDocument()
+    expect(screen.getByText('Chưa có khoản chi.')).toBeInTheDocument()
+  })
+
+  it('showsTheBalanceAtTheEndOfTheChosenDay', async () => {
+    setup('/?ngay=2026-11-30', { balance: 8580000 })
+
+    await waitFor(() => expect(screen.getByText('Còn dư').parentElement).toHaveTextContent('8.580.000đ'))
+    expect(screen.getByText('8.580.000đ')).not.toHaveClass('neg')
+    // shown even when no budget is set
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+  })
+
+  it('negativeBalanceIsRed', async () => {
+    setup('/?ngay=2026-11-30', { balance: -200000 })
+
+    expect(await screen.findByText('-200.000đ')).toHaveClass('neg')
   })
 
   it('deleteAsksForConfirmationThenDeletesAndShowsWarnings', async () => {

@@ -5,15 +5,22 @@ interface TransactionListProps {
   items: Transaction[]
   onEdit: (transaction: Transaction) => void
   onDelete: (transaction: Transaction) => void
+  /** What to say when there is nothing to list. */
+  emptyText?: string
 }
 
 function signedAmount(t: Transaction): string {
   return t.type === 'INCOME' ? `+${formatVnd(t.amount)}` : `-${formatVnd(t.amount)}`
 }
 
-export default function TransactionList({ items, onEdit, onDelete }: TransactionListProps) {
+export default function TransactionList({
+  items,
+  onEdit,
+  onDelete,
+  emptyText = 'Chưa có khoản nào.',
+}: TransactionListProps) {
   if (items.length === 0) {
-    return <p className="muted">Chưa có khoản nào.</p>
+    return <p className="muted">{emptyText}</p>
   }
   return (
     <ul className="tx-list">

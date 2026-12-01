@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router'
 import { useDeleteTransaction, useTransactions } from '../../api/hooks'
 import type { PeriodRow, Transaction } from '../../api/types'
 import { useToasts } from '../../components/Toasts'
+import SplitTransactionList from '../../components/SplitTransactionList'
 import TransactionList from '../../components/TransactionList'
 import { parseIso, rangeOf, type Period } from '../../lib/dates'
 import { formatDate, formatVnd, weekdayLabel } from '../../lib/format'
@@ -54,16 +55,16 @@ function Transactions({
   let body
   // Loaded data wins over a failed refresh: the error shows only when there is nothing else to show.
   if (transactions.data) {
-    body =
-      transactions.data.length === 0 ? (
-        <p className="muted">{EMPTY}</p>
-      ) : (
-        <TransactionList
-          items={transactions.data}
-          onEdit={(t) => void navigate(`/?ngay=${t.date}&sua=${t.id}`)}
-          onDelete={(t) => void handleDelete(t)}
-        />
-      )
+    const onEdit = (t: Transaction) => void navigate(`/?ngay=${t.date}&sua=${t.id}`)
+    const onDelete = (t: Transaction) => void handleDelete(t)
+    // Unfiltered, the day is split into income and expense; a category filter leaves only one of them.
+    if (categoryId === null) {
+      body = <SplitTransactionList items={transactions.data} onEdit={onEdit} onDelete={onDelete} />
+    } else if (transactions.data.length === 0) {
+      body = <p className="muted">{EMPTY}</p>
+    } else {
+      body = <TransactionList items={transactions.data} onEdit={onEdit} onDelete={onDelete} />
+    }
   } else if (transactions.isError) {
     body = <p className="neg">{transactions.error.message}</p>
   } else {

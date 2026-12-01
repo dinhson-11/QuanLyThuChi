@@ -11,7 +11,7 @@ import {
 import type { SaveResult, Transaction, TransactionRequest } from '../../api/types'
 import BudgetBar from '../../components/BudgetBar'
 import { useToasts } from '../../components/Toasts'
-import TransactionList from '../../components/TransactionList'
+import SplitTransactionList from '../../components/SplitTransactionList'
 import { formatDate, formatVnd, periodTitle } from '../../lib/format'
 import { validDate, validId } from '../../lib/params'
 import { useToday } from '../../lib/useToday'
@@ -94,19 +94,25 @@ export default function EntryPage() {
     }
   }
 
-  const expense = items.filter((t) => t.type === 'EXPENSE').reduce((sum, t) => sum + t.amount, 0)
-  const income = items.filter((t) => t.type === 'INCOME').reduce((sum, t) => sum + t.amount, 0)
   const dayBudget = daySummary.data?.budget
   const monthBudget = monthSummary.data?.budget
+  // The money left at the end of the chosen day: everything before it plus that day's income minus its expenses.
+  const balance = daySummary.data?.balance
 
   return (
     <>
       <h1>{date === today ? `Hôm nay ${formatDate(date)}` : periodTitle('DAY', date)}</h1>
 
-      {(dayBudget || monthBudget) && (
+      {(dayBudget || monthBudget || balance !== undefined) && (
         <section className="card budget-bars" aria-label="Ngân sách">
           {dayBudget && <BudgetBar label="Ngân sách ngày" {...dayBudget} />}
           {monthBudget && <BudgetBar label="Ngân sách tháng" {...monthBudget} />}
+          {balance !== undefined && (
+            <p className="balance-line">
+              <span>Còn dư</span>
+              <strong className={balance < 0 ? 'neg' : undefined}>{formatVnd(balance)}</strong>
+            </p>
+          )}
         </section>
       )}
 
@@ -133,10 +139,9 @@ export default function EntryPage() {
       <section aria-label="Các khoản trong ngày">
         <div className="day-list__head">
           <h2>{`Các khoản ngày ${formatDate(date).slice(0, 5)}`}</h2>
-          <span className="muted">{`Chi: ${formatVnd(expense)} · Thu: ${formatVnd(income)}`}</span>
         </div>
         {dayTransactions.data ? (
-          <TransactionList
+          <SplitTransactionList
             items={items}
             onEdit={(t) =>
               updateParams((p) => {

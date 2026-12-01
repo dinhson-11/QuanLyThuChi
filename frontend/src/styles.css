@@ -390,6 +390,36 @@ button:disabled {
   margin: 0;
 }
 
+/* Income and expense sections of a day's list */
+.tx-group + .tx-group {
+  margin-top: var(--gap);
+}
+
+.tx-group__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+}
+
+.tx-group__head h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+/* The money left at the end of the chosen day, under the budget bars */
+.balance-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  font-weight: 600;
+}
+
 .tx-list {
   margin: 0;
   padding: 0;

@@ -34,6 +34,14 @@ describe('BudgetBar', () => {
     expect(bar.firstElementChild).toHaveStyle({ width: '100%' })
   })
 
+  it('negativeLimitShowsOverWithAFullBar', () => {
+    // a month that starts in debt: what it may spend is below zero
+    render(<BudgetBar label="Ngân sách tháng" spent={300000} limit={-500000} status="OVER" />)
+
+    expect(screen.getByText('vượt 800.000')).toBeInTheDocument()
+    expect(screen.getByRole('progressbar').firstElementChild).toHaveStyle({ width: '100%' })
+  })
+
   it('fillsTheBarInProportionToTheSpending', () => {
     render(<BudgetBar label="Ngân sách ngày" spent={50000} limit={200000} status="NORMAL" />)
 

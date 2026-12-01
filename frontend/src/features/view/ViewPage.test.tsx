@@ -557,6 +557,15 @@ describe('ViewPage', () => {
       expect(transactionRequests(calls).at(-1)!.url.searchParams.get('categoryId')).toBe('5')
     })
 
+    it('categoryFilterKeepsASingleList', async () => {
+      setup('/xem?kieu=thang&ngay=2026-11-30&chude=1', { transactions: [tx()] })
+
+      const list = within(await screen.findByRole('region', { name: 'Danh sách' }))
+      expect(await list.findAllByRole('listitem')).toHaveLength(1)
+      expect(screen.queryByRole('region', { name: 'Khoản thu' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: 'Khoản chi' })).not.toBeInTheDocument()
+    })
+
     it('filterWithNoMatchesShowsEmptyState', async () => {
       setup('/xem?kieu=thang&ngay=2026-11-30&chude=99', { transactions: [] })
 
@@ -573,8 +582,10 @@ describe('ViewPage', () => {
         transactions: [tx(), tx({ id: 43, amount: 1100000, categoryId: 4, categoryName: 'Mua sắm', categoryIcon: '🛍', description: null })],
       })
 
-      const list = within(await screen.findByRole('region', { name: 'Danh sách' }))
-      expect(await list.findAllByRole('listitem')).toHaveLength(2)
+      const expense = within(await screen.findByRole('region', { name: 'Khoản chi' }))
+      expect(await expense.findAllByRole('listitem')).toHaveLength(2)
+      const income = within(screen.getByRole('region', { name: 'Khoản thu' }))
+      expect(income.getByText('Chưa có khoản thu.')).toBeInTheDocument()
       const call = transactionRequests(calls).at(-1)!
       expect(call.url.pathname + call.url.search).toBe('/api/v1/transactions?from=2026-11-28&to=2026-11-28')
       expect(cell('Chi')).toHaveTextContent('1.150.000đ / NS 1.000.000đ')
@@ -584,7 +595,8 @@ describe('ViewPage', () => {
     it('emptyDayShowsEmptyState', async () => {
       setup(DAY_ROUTE, { summaryOf: () => daySummary({ totalExpense: 0, balance: 0, budget: null, expenseByCategory: [] }) })
 
-      expect(await screen.findByText('Chưa có khoản nào')).toBeInTheDocument()
+      expect(await screen.findByText('Chưa có khoản thu.')).toBeInTheDocument()
+      expect(screen.getByText('Chưa có khoản chi.')).toBeInTheDocument()
     })
 
     it('editGoesToTheEntryPageWithTheTransaction', async () => {

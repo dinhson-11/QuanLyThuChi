@@ -49,14 +49,27 @@ public class BudgetWarningService {
 			addIfOver(warnings, "DAILY", budget.dailyLimit(), spent,
 					"Đã vượt ngân sách ngày " + DAY_FORMAT.format(date));
 		}
-		long available = transactions.balanceBefore(firstDay) + transactions.sumIncome(firstDay, lastDay);
-		addIfOver(warnings, "MONTHLY", available, transactions.sumExpense(firstDay, lastDay),
-				"Đã tiêu vượt số dư tháng " + date.getMonthValue());
+		warnings.addAll(monthlyWarningsFor(date));
 		if (isExpense && category.getMonthlyLimit() != null) {
 			long spent = transactions.sumExpenseForCategory(category.getId(), firstDay, lastDay);
 			addIfOver(warnings, "CATEGORY", category.getMonthlyLimit(), spent,
 					"Chủ đề " + category.getName() + " đã vượt hạn mức tháng " + date.getMonthValue());
 		}
+		return warnings;
+	}
+
+	/**
+	 * The {@code MONTHLY} warning of the month containing {@code date}, if that month spent more than its opening
+	 * balance plus its income; otherwise empty.
+	 */
+	public List<BudgetWarning> monthlyWarningsFor(LocalDate date) {
+		List<BudgetWarning> warnings = new ArrayList<>();
+		YearMonth month = YearMonth.from(date);
+		LocalDate firstDay = month.atDay(1);
+		LocalDate lastDay = month.atEndOfMonth();
+		long available = transactions.balanceBefore(firstDay) + transactions.sumIncome(firstDay, lastDay);
+		addIfOver(warnings, "MONTHLY", available, transactions.sumExpense(firstDay, lastDay),
+				"Đã tiêu vượt số dư tháng " + date.getMonthValue());
 		return warnings;
 	}
 

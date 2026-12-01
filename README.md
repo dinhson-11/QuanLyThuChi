@@ -96,6 +96,12 @@ npx vitest run
 
 Khi ứng dụng đang chạy, mở <http://localhost:8080/swagger-ui/index.html> (đường dẫn `/swagger-ui.html` cũng tự chuyển sang đây; JSON gốc ở `/v3/api-docs`).
 
+## Số dư và ngân sách tháng
+
+- "Còn dư" là số tiền đang có, cộng dồn qua từng ngày và từng tháng: còn dư hôm trước + thu − chi. Tiền chưa tiêu hết tháng này chuyển sang tháng sau.
+- Ngân sách tháng = dư đầu tháng + tiền thu trong tháng. Không còn ô ngân sách tháng cố định trong Cài đặt.
+- Nếu đã có sẵn tiền trước khi dùng ứng dụng, hãy nhập một khoản Thu "Số dư ban đầu" (chủ đề Khác) vào ngày đầu tiên. Nếu không, số dư sẽ bị âm và các khoản chi đều bị báo vượt.
+
 ## Ghi chú
 
 - `data/` và `data-dev/` không được đưa vào git (đã có trong `.gitignore`).

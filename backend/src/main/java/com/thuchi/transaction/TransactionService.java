@@ -2,14 +2,18 @@ package com.thuchi.transaction;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.thuchi.budget.BudgetWarning;
 import com.thuchi.budget.BudgetWarningService;
 import com.thuchi.category.Category;
 import com.thuchi.category.CategoryService;
+import com.thuchi.category.CategoryType;
 import com.thuchi.common.NotFoundException;
 
 /**
@@ -49,12 +53,23 @@ public class TransactionService {
 				warningService.warningsFor(transaction.getEntryDate(), category));
 	}
 
+	/**
+	 * Warns about the transaction's new day and month. An income moved to another month has also left its old month,
+	 * just as if it were deleted there, so that month's monthly budget is checked too.
+	 */
 	public SaveResult update(long id, TransactionRequest request) {
 		Transaction transaction = find(id);
+		LocalDate oldDate = transaction.getEntryDate();
+		boolean wasIncome = transaction.getCategory().getType() == CategoryType.INCOME;
 		Category category = categoryService.get(request.categoryId());
 		apply(transaction, request, category, Instant.now());
-		return new SaveResult(TransactionDto.from(transaction),
+
+		List<BudgetWarning> warnings = new ArrayList<>(
 				warningService.warningsFor(transaction.getEntryDate(), category));
+		if (wasIncome && !YearMonth.from(oldDate).equals(YearMonth.from(transaction.getEntryDate()))) {
+			warnings.addAll(warningService.monthlyWarningsFor(oldDate));
+		}
+		return new SaveResult(TransactionDto.from(transaction), warnings);
 	}
 
 	public SaveResult delete(long id) {

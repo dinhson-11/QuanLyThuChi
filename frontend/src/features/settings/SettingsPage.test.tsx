@@ -80,6 +80,17 @@ describe('SettingsPage budget', () => {
     ).toBeInTheDocument()
   })
 
+  it('explainsHowToRecordMoneyHeldBeforeUsingTheApp', async () => {
+    setup()
+
+    await screen.findByLabelText('Ngân sách mỗi ngày')
+    expect(
+      screen.getByText(
+        'Nếu đã có sẵn tiền trước khi dùng ứng dụng, hãy nhập một khoản Thu "Số dư ban đầu" (chủ đề Khác) vào ngày đầu tiên.',
+      ),
+    ).toBeInTheDocument()
+  })
+
   it('budgetFormClearsALimitWhenTheFieldIsEmptied', async () => {
     const user = userEvent.setup()
     const { calls } = setup({

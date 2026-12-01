@@ -85,6 +85,10 @@ export default function BudgetForm({ budget }: BudgetFormProps) {
       />
       <p className="muted">Để trống nếu không đặt ngân sách ngày.</p>
       <p className="muted">Ngân sách tháng được tính tự động: số dư đầu tháng + tiền thu trong tháng.</p>
+      <p className="muted">
+        Nếu đã có sẵn tiền trước khi dùng ứng dụng, hãy nhập một khoản Thu "Số dư ban đầu" (chủ đề Khác) vào ngày đầu
+        tiên.
+      </p>
       <div className="budget-form__actions">
         <button type="submit" className="btn-primary" disabled={update.isPending}>
           Lưu ngân sách

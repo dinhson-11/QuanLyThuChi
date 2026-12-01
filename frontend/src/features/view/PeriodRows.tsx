@@ -92,7 +92,12 @@ interface RowProps {
   onOpen: PeriodRowsProps['onOpen']
 }
 
-/** Month view: `Thứ 7, 28/11 · 5 khoản` and what that day cost. */
+/** The money left at the end of a row's day or month; red below zero. */
+function Balance({ label, amount }: { label: string; amount: number }) {
+  return <span className={amount < 0 ? 'neg' : 'muted'}>{`${label} ${formatVnd(amount)}`}</span>
+}
+
+/** Month view: `Thứ 7, 28/11 · 5 khoản`, what that day brought in and cost, and what was left at its end. */
 function DayRow({ row, onOpen }: RowProps) {
   return (
     <button
@@ -104,15 +109,15 @@ function DayRow({ row, onOpen }: RowProps) {
       <span className="period-row__amounts">
         {row.income > 0 && <span className="pos">{`+${formatVnd(row.income)}`}</span>}
         {row.expense > 0 && <span>{`-${formatVnd(row.expense)}`}</span>}
+        <Balance label="Còn" amount={row.balance} />
       </span>
     </button>
   )
 }
 
-/** Year view: `Tháng 11/2026` and that month's income, expense and what was left. */
+/** Year view: `Tháng 11/2026`, that month's income and expense, and what was left at its end. */
 function MonthRow({ row, onOpen }: RowProps) {
   const { year, month } = parseIso(row.date)
-  const balance = row.income - row.expense
   return (
     <button
       type="button"
@@ -123,7 +128,7 @@ function MonthRow({ row, onOpen }: RowProps) {
       <span className="period-row__amounts">
         <span className="pos">{`Thu ${formatVnd(row.income)}`}</span>
         <span>{`Chi ${formatVnd(row.expense)}`}</span>
-        <span className={balance < 0 ? 'neg' : undefined}>{`Dư ${formatVnd(balance)}`}</span>
+        <Balance label="Dư" amount={row.balance} />
       </span>
     </button>
   )

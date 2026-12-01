@@ -503,10 +503,6 @@ button:disabled {
   border-radius: var(--radius);
 }
 
-.summary-card:last-child {
-  grid-column: 1 / -1;
-}
-
 .summary-card__label,
 .summary-card__budget {
   display: block;
@@ -654,11 +650,7 @@ button:disabled {
 
 @media (min-width: 480px) {
   .summary-cards {
-    grid-template-columns: repeat(3, 1fr);
-  }
-
-  .summary-card:last-child {
-    grid-column: auto;
+    grid-template-columns: repeat(4, 1fr);
   }
 }
 

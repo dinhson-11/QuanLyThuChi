@@ -29,6 +29,7 @@ function summary(overrides: Partial<Summary>): Summary {
     period: 'MONTH',
     from: '2026-11-01',
     to: '2026-11-30',
+    openingBalance: 0,
     totalIncome: 0,
     totalExpense: 0,
     balance: 0,
@@ -41,8 +42,8 @@ function summary(overrides: Partial<Summary>): Summary {
 }
 
 const monthRows: PeriodRow[] = [
-  { date: '2026-11-30', count: 3, expense: 185000, income: 0, overBudget: false },
-  { date: '2026-11-28', count: 5, expense: 1150000, income: 0, overBudget: true },
+  { date: '2026-11-30', count: 3, expense: 185000, income: 0, balance: 8580000, overBudget: false },
+  { date: '2026-11-28', count: 5, expense: 1150000, income: 0, balance: 8765000, overBudget: true },
 ]
 
 const monthSummary = (overrides: Partial<Summary> = {}) =>
@@ -67,8 +68,8 @@ const yearSummary = (overrides: Partial<Summary> = {}) =>
     balance: 21000000,
     expenseByCategory: [category({ categoryId: 1, name: 'Ăn uống', amount: 9000000, percent: 100 })],
     rows: [
-      { date: '2026-11-01', count: 12, expense: 6420000, income: 15000000, overBudget: true },
-      { date: '2026-10-01', count: 8, expense: 2580000, income: 15000000, overBudget: false },
+      { date: '2026-11-01', count: 12, expense: 6420000, income: 15000000, balance: 8330000, overBudget: false },
+      { date: '2026-10-01', count: 8, expense: 2580000, income: 0, balance: -250000, overBudget: true },
     ],
     ...overrides,
   })
@@ -205,6 +206,29 @@ describe('ViewPage', () => {
 
     await waitFor(() => expect(cell('Còn dư')).toHaveTextContent('8.580.000đ'))
     expect(cell('Còn dư')).not.toHaveClass('neg')
+  })
+
+  it('showsTheOpeningBalanceWithALabelForEachView', async () => {
+    const opening = (period: Period) => ({ ...summaryFor(period), openingBalance: 1500000 })
+    setup(MONTH_ROUTE, { summaryOf: opening })
+    await waitFor(() => expect(cell('Dư đầu tháng')).toHaveTextContent('1.500.000đ'))
+  })
+
+  it('labelsTheOpeningBalanceOfADay', async () => {
+    setup('/xem?kieu=ngay&ngay=2026-11-28', { summaryOf: () => daySummary({ openingBalance: 9730000 }) })
+    await waitFor(() => expect(cell('Dư đầu ngày')).toHaveTextContent('9.730.000đ'))
+  })
+
+  it('labelsTheOpeningBalanceOfAYear', async () => {
+    setup('/xem?kieu=nam&ngay=2026-11-30', { summaryOf: () => yearSummary({ openingBalance: 5000000 }) })
+    await waitFor(() => expect(cell('Dư đầu năm')).toHaveTextContent('5.000.000đ'))
+  })
+
+  it('negativeOpeningBalanceIsRed', async () => {
+    setup(MONTH_ROUTE, { summaryOf: () => monthSummary({ openingBalance: -300000 }) })
+
+    await waitFor(() => expect(cell('Dư đầu tháng')).toHaveTextContent('-300.000đ'))
+    expect(cell('Dư đầu tháng')).toHaveClass('neg')
   })
 
   describe('navigation', () => {
@@ -345,10 +369,29 @@ describe('ViewPage', () => {
     it('showsTheIncomeOfADayThatHasSome', async () => {
       setup(MONTH_ROUTE, {
         summaryOf: () =>
-          monthSummary({ rows: [{ date: '2026-11-25', count: 1, expense: 0, income: 15000000, overBudget: false }] }),
+          monthSummary({
+            rows: [{ date: '2026-11-25', count: 1, expense: 0, income: 15000000, balance: 15000000, overBudget: false }],
+          }),
       })
 
       expect(await screen.findByRole('button', { name: /25\/11/ })).toHaveTextContent('+15.000.000đ')
+    })
+
+    it('dayRowsShowTheBalanceAtTheEndOfTheDay', async () => {
+      setup(MONTH_ROUTE, {
+        summaryOf: () =>
+          monthSummary({
+            rows: [
+              ...monthRows,
+              { date: '2026-11-29', count: 1, expense: 100000, income: 0, balance: -50000, overBudget: false },
+            ],
+          }),
+      })
+
+      expect(await screen.findByRole('button', { name: /30\/11/ })).toHaveTextContent('Còn 8.580.000đ')
+      const day29 = screen.getByRole('button', { name: /29\/11/ })
+      expect(day29).toHaveTextContent('Còn -50.000đ')
+      expect(within(day29).getByText('Còn -50.000đ')).toHaveClass('neg')
     })
 
     it('overBudgetDayRowIsRed', async () => {
@@ -388,11 +431,14 @@ describe('ViewPage', () => {
       setup('/xem?kieu=nam&ngay=2026-11-30')
 
       const november = await screen.findByRole('button', { name: /Tháng 11\/2026/ })
-      expect(november).toHaveClass('over')
+      expect(november).not.toHaveClass('over')
       expect(november).toHaveTextContent('15.000.000đ')
       expect(november).toHaveTextContent('6.420.000đ')
-      expect(november).toHaveTextContent('8.580.000đ')
-      expect(screen.getByRole('button', { name: /Tháng 10\/2026/ })).not.toHaveClass('over')
+      // the balance carried to the end of the month, not that month's income minus expense
+      expect(november).toHaveTextContent('Dư 8.330.000đ')
+      const october = screen.getByRole('button', { name: /Tháng 10\/2026/ })
+      expect(october).toHaveClass('over')
+      expect(october).toHaveTextContent('Dư -250.000đ')
     })
 
     it('clickingAMonthOpensThatMonth', async () => {

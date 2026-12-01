@@ -29,6 +29,7 @@ const summary: Summary = {
   period: 'DAY',
   from: '2026-11-30',
   to: '2026-11-30',
+  openingBalance: 0,
   totalIncome: 0,
   totalExpense: 0,
   balance: 0,

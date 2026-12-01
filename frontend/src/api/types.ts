@@ -93,20 +93,28 @@ export interface CategoryAmount {
   status: BudgetStatus | null
 }
 
-/** PeriodRowDto: one day (month summary) or one month (year summary, dated the first of the month). */
+/**
+ * PeriodRowDto: one day (month summary) or one month (year summary, dated the first of the month). `balance` is the
+ * money left at the end of that day or month, carried over from everything before it.
+ */
 export interface PeriodRow {
   date: string
   count: number
   expense: number
   income: number
+  balance: number
   overBudget: boolean
 }
 
-/** SummaryDto */
+/**
+ * SummaryDto: `openingBalance` is the money left before the period starts, `balance` the money left at its end
+ * (opening balance + income - expense).
+ */
 export interface Summary {
   period: Period
   from: string
   to: string
+  openingBalance: number
   totalIncome: number
   totalExpense: number
   balance: number

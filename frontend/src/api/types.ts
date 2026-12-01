@@ -69,10 +69,12 @@ export interface SaveResult {
   warnings: BudgetWarning[]
 }
 
-/** BudgetDto: daily and monthly spending limits, `null` means no limit. */
+/**
+ * BudgetDto: the daily spending limit, `null` means no limit. The monthly budget is not a setting: it is the opening
+ * balance plus the month's income, reported by the month Summary.
+ */
 export interface Budget {
   dailyLimit: number | null
-  monthlyLimit: number | null
 }
 
 /** BudgetStatusDto, the `budget` of a Summary (`null` for a year summary). */

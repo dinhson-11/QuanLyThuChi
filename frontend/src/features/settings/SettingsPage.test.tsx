@@ -22,7 +22,7 @@ const travel = category({ id: 2, name: 'Đi lại', icon: '🛵' })
 const salary = category({ id: 5, name: 'Lương', icon: '💰', type: 'INCOME', transactionCount: 2 })
 const bonus = category({ id: 6, name: 'Thưởng', icon: '🎉', type: 'INCOME' })
 
-const NO_BUDGET: Budget = { dailyLimit: null, monthlyLimit: null }
+const NO_BUDGET: Budget = { dailyLimit: null }
 
 /** Registers every endpoint the page reads; `extra` adds or overrides handlers. */
 function setup({
@@ -50,7 +50,7 @@ describe('SettingsPage budget', () => {
   it('budgetFormSavesParsedValues', async () => {
     const user = userEvent.setup()
     const { calls } = setup({
-      extra: { 'PUT /api/v1/budget': () => ({ dailyLimit: 200000, monthlyLimit: null }) },
+      extra: { 'PUT /api/v1/budget': () => ({ dailyLimit: 200000 }) },
     })
 
     await user.type(await screen.findByLabelText('Ngân sách mỗi ngày'), '200k')
@@ -61,35 +61,44 @@ describe('SettingsPage budget', () => {
     const puts = writes(calls)
     expect(puts).toHaveLength(1)
     expect(puts[0].method).toBe('PUT')
-    expect(puts[0].body).toEqual({ dailyLimit: 200000, monthlyLimit: null })
+    expect(puts[0].body).toEqual({ dailyLimit: 200000 })
   })
 
   it('budgetFormShowsExisting', async () => {
-    setup({ budget: { dailyLimit: 200000, monthlyLimit: 6000000 } })
+    setup({ budget: { dailyLimit: 200000 } })
 
     expect(await screen.findByLabelText('Ngân sách mỗi ngày')).toHaveValue('200.000')
-    expect(screen.getByLabelText('Ngân sách mỗi tháng')).toHaveValue('6.000.000')
+  })
+
+  it('budgetFormHasNoMonthlyField', async () => {
+    setup()
+
+    await screen.findByLabelText('Ngân sách mỗi ngày')
+    expect(screen.queryByLabelText('Ngân sách mỗi tháng')).not.toBeInTheDocument()
+    expect(
+      screen.getByText('Ngân sách tháng được tính tự động: số dư đầu tháng + tiền thu trong tháng.'),
+    ).toBeInTheDocument()
   })
 
   it('budgetFormClearsALimitWhenTheFieldIsEmptied', async () => {
     const user = userEvent.setup()
     const { calls } = setup({
-      budget: { dailyLimit: 200000, monthlyLimit: 6000000 },
-      extra: { 'PUT /api/v1/budget': () => ({ dailyLimit: null, monthlyLimit: 6000000 }) },
+      budget: { dailyLimit: 200000 },
+      extra: { 'PUT /api/v1/budget': () => ({ dailyLimit: null }) },
     })
 
     await user.clear(await screen.findByLabelText('Ngân sách mỗi ngày'))
     await user.click(screen.getByRole('button', { name: 'Lưu ngân sách' }))
 
     expect(await screen.findByText('Đã lưu ngân sách')).toBeInTheDocument()
-    expect(writes(calls)[0].body).toEqual({ dailyLimit: null, monthlyLimit: 6000000 })
+    expect(writes(calls)[0].body).toEqual({ dailyLimit: null })
   })
 
   it('budgetFormBlocksAnUnreadableValue', async () => {
     const user = userEvent.setup()
     const { calls } = setup()
 
-    await user.type(await screen.findByLabelText('Ngân sách mỗi tháng'), 'abc')
+    await user.type(await screen.findByLabelText('Ngân sách mỗi ngày'), 'abc')
     await user.click(screen.getByRole('button', { name: 'Lưu ngân sách' }))
 
     expect(screen.getByText('Không hiểu số tiền')).toBeInTheDocument()

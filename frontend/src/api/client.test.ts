@@ -27,11 +27,11 @@ describe('apiFetch', () => {
   })
 
   it('prefixesApiPath', async () => {
-    const calls = mockApi({ 'GET /api/v1/budget': () => ({ dailyLimit: null, monthlyLimit: 5000000 }) })
+    const calls = mockApi({ 'GET /api/v1/budget': () => ({ dailyLimit: 5000000 }) })
 
-    const budget = await apiFetch<{ monthlyLimit: number }>('/budget')
+    const budget = await apiFetch<{ dailyLimit: number }>('/budget')
 
-    expect(budget.monthlyLimit).toBe(5000000)
+    expect(budget.dailyLimit).toBe(5000000)
     expect(calls).toHaveLength(1)
     expect(calls[0].url.pathname).toBe('/api/v1/budget')
   })

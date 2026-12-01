@@ -53,14 +53,14 @@ function mountAll() {
     'GET /api/v1/categories': () => [category],
     'GET /api/v1/transactions': () => [],
     'GET /api/v1/summary': () => summary,
-    'GET /api/v1/budget': () => ({ dailyLimit: null, monthlyLimit: null }),
+    'GET /api/v1/budget': () => ({ dailyLimit: null }),
     'POST /api/v1/transactions': () => jsonResponse(saved, 201),
     'PUT /api/v1/transactions/5': () => saved,
     'DELETE /api/v1/transactions/5': () => saved,
     'POST /api/v1/categories': () => jsonResponse(category, 201),
     'PUT /api/v1/categories/7': () => category,
     'DELETE /api/v1/categories/7': () => new Response(null, { status: 204 }),
-    'PUT /api/v1/budget': () => ({ dailyLimit: 200000, monthlyLimit: null }),
+    'PUT /api/v1/budget': () => ({ dailyLimit: 200000 }),
   })
   const view = renderHook(
     () => ({
@@ -205,12 +205,12 @@ describe('mutation hooks', () => {
     calls.length = 0
 
     await act(async () => {
-      await view.result.current.updateBudget.mutateAsync({ dailyLimit: 200000, monthlyLimit: null })
+      await view.result.current.updateBudget.mutateAsync({ dailyLimit: 200000 })
     })
 
     expect(calls[0].method).toBe('PUT')
     expect(calls[0].url.pathname).toBe('/api/v1/budget')
-    expect(calls[0].body).toEqual({ dailyLimit: 200000, monthlyLimit: null })
+    expect(calls[0].body).toEqual({ dailyLimit: 200000 })
     await waitFor(() => expect(new Set(reads(calls))).toEqual(new Set(['budget', 'summary'])))
   })
 

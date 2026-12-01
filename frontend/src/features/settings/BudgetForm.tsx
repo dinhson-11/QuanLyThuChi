@@ -8,11 +8,9 @@ import { formatNumber } from '../../lib/format'
 import { parseOptionalAmount } from '../../lib/parseAmount'
 
 interface BudgetFormProps {
-  /** The saved budget the fields start from; later refetches do not overwrite what is being typed. */
+  /** The saved budget the field starts from; later refetches do not overwrite what is being typed. */
   budget: Budget
 }
-
-type Field = 'dailyLimit' | 'monthlyLimit'
 
 /** `200000` -> `200.000`, which `parseAmount` reads back as 200000; no limit -> an empty field. */
 function toText(limit: number | null): string {
@@ -23,20 +21,20 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Có lỗi xảy ra'
 }
 
-/** Daily and monthly spending limits. An empty field means no limit; shorthand such as `200k` or `6tr` is understood. */
+/**
+ * The daily spending limit. An empty field means no limit; shorthand such as `200k` is understood. There is no
+ * monthly setting: a month may spend its opening balance plus its income, which the app works out itself.
+ */
 export default function BudgetForm({ budget }: BudgetFormProps) {
-  const [texts, setTexts] = useState<Record<Field, string>>(() => ({
-    dailyLimit: toText(budget.dailyLimit),
-    monthlyLimit: toText(budget.monthlyLimit),
-  }))
-  const [errors, setErrors] = useState<Partial<Record<Field, string>>>({})
+  const [text, setText] = useState(() => toText(budget.dailyLimit))
+  const [error, setError] = useState<string | undefined>()
   const [saved, setSaved] = useState(false)
   const update = useUpdateBudget()
   const { showError } = useToasts()
 
-  function change(field: Field, text: string) {
-    setTexts((current) => ({ ...current, [field]: text }))
-    setErrors((current) => ({ ...current, [field]: undefined }))
+  function change(next: string) {
+    setText(next)
+    setError(undefined)
     setSaved(false)
   }
 
@@ -44,29 +42,28 @@ export default function BudgetForm({ budget }: BudgetFormProps) {
     if (update.isPending) {
       return
     }
-    const dailyLimit = parseOptionalAmount(texts.dailyLimit)
-    const monthlyLimit = parseOptionalAmount(texts.monthlyLimit)
+    const dailyLimit = parseOptionalAmount(text)
     // A field that cannot be read already shows why under itself.
-    if (!dailyLimit.ok || !monthlyLimit.ok) {
+    if (!dailyLimit.ok) {
       setSaved(false)
       return
     }
 
-    setErrors({})
+    setError(undefined)
     setSaved(false)
     try {
-      await update.mutateAsync({ dailyLimit: dailyLimit.value, monthlyLimit: monthlyLimit.value })
-    } catch (error) {
-      const fieldErrors = error instanceof ApiError ? error.fieldErrors : {}
-      if (fieldErrors.dailyLimit || fieldErrors.monthlyLimit) {
-        setErrors({ dailyLimit: fieldErrors.dailyLimit, monthlyLimit: fieldErrors.monthlyLimit })
+      await update.mutateAsync({ dailyLimit: dailyLimit.value })
+    } catch (failure) {
+      const fieldError = failure instanceof ApiError ? failure.fieldErrors.dailyLimit : undefined
+      if (fieldError) {
+        setError(fieldError)
       } else {
-        showError(errorMessage(error))
+        showError(errorMessage(failure))
       }
       return
     }
-    // Show the numbers the way they were saved, e.g. `200k` becomes `200.000`.
-    setTexts({ dailyLimit: toText(dailyLimit.value), monthlyLimit: toText(monthlyLimit.value) })
+    // Show the number the way it was saved, e.g. `200k` becomes `200.000`.
+    setText(toText(dailyLimit.value))
     setSaved(true)
   }
 
@@ -81,19 +78,13 @@ export default function BudgetForm({ budget }: BudgetFormProps) {
     >
       <AmountInput
         label="Ngân sách mỗi ngày"
-        value={texts.dailyLimit}
-        error={errors.dailyLimit}
-        onChange={(text) => change('dailyLimit', text)}
+        value={text}
+        error={error}
+        onChange={change}
         onEnter={() => void submit()}
       />
-      <AmountInput
-        label="Ngân sách mỗi tháng"
-        value={texts.monthlyLimit}
-        error={errors.monthlyLimit}
-        onChange={(text) => change('monthlyLimit', text)}
-        onEnter={() => void submit()}
-      />
-      <p className="muted">Để trống nếu không đặt ngân sách.</p>
+      <p className="muted">Để trống nếu không đặt ngân sách ngày.</p>
+      <p className="muted">Ngân sách tháng được tính tự động: số dư đầu tháng + tiền thu trong tháng.</p>
       <div className="budget-form__actions">
         <button type="submit" className="btn-primary" disabled={update.isPending}>
           Lưu ngân sách

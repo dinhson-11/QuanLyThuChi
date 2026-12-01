@@ -21,7 +21,6 @@ public class BudgetService {
 	public BudgetDto update(BudgetDto dto) {
 		BudgetSetting setting = load();
 		setting.setDailyLimit(dto.dailyLimit());
-		setting.setMonthlyLimit(dto.monthlyLimit());
 		return BudgetDto.from(repository.save(setting));
 	}
 

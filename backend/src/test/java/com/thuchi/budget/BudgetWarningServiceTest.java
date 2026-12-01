@@ -21,6 +21,8 @@ class BudgetWarningServiceTest {
 
 	private static final LocalDate DAY = LocalDate.of(2026, 11, 30);
 
+	private static final LocalDate NOVEMBER_FIRST = LocalDate.of(2026, 11, 1);
+
 	@Autowired
 	BudgetWarningService service;
 
@@ -34,25 +36,30 @@ class BudgetWarningServiceTest {
 	JdbcTemplate jdbc;
 
 	@Test
-	void noBudgetsMeansNoWarnings() {
+	void moneyLeftMeansNoWarnings() {
 		Category food = expense("Ăn uống");
+		spend(income("Lương"), 10_000_000, NOVEMBER_FIRST);
 		spend(food, 9_999_999, DAY);
 
 		assertThat(service.warningsFor(DAY, food)).isEmpty();
 	}
 
 	@Test
-	void incomeCategoryNeverWarns() {
-		budgetService.update(new BudgetDto(1L, 1L));
-		spend(expense("Ăn uống"), 500_000, DAY);
+	void incomeChangeOnlyReportsTheMonth() {
+		Category food = expense("Ăn uống");
+		budgetService.update(new BudgetDto(1L));
+		setCategoryLimit(food, 1L);
+		spend(food, 500_000, DAY);
 
-		assertThat(service.warningsFor(DAY, income("Lương"))).isEmpty();
+		assertThat(service.warningsFor(DAY, income("Lương"))).extracting(BudgetWarning::kind)
+				.containsExactly("MONTHLY");
 	}
 
 	@Test
 	void warningLevelIsNotReported() {
 		Category food = expense("Ăn uống");
-		budgetService.update(new BudgetDto(200_000L, null));
+		budgetService.update(new BudgetDto(200_000L));
+		spend(income("Lương"), 10_000_000, NOVEMBER_FIRST);
 		spend(food, 160_000, DAY);
 
 		assertThat(service.warningsFor(DAY, food)).isEmpty();
@@ -65,8 +72,9 @@ class BudgetWarningServiceTest {
 	@Test
 	void allThreeKindsInDailyMonthlyCategoryOrder() {
 		Category food = expense("Ăn uống");
-		budgetService.update(new BudgetDto(100_000L, 500_000L));
+		budgetService.update(new BudgetDto(100_000L));
 		setCategoryLimit(food, 300_000L);
+		spend(income("Lương"), 500_000, NOVEMBER_FIRST);
 		spend(food, 400_000, DAY);
 		spend(expense("Đi lại"), 300_000, LocalDate.of(2026, 11, 2));
 
@@ -74,32 +82,43 @@ class BudgetWarningServiceTest {
 
 		assertThat(warnings).containsExactly(
 				new BudgetWarning("DAILY", 100_000, 400_000, 300_000, "Đã vượt ngân sách ngày 30/11 thêm 300.000đ"),
-				new BudgetWarning("MONTHLY", 500_000, 700_000, 200_000, "Đã vượt ngân sách tháng 11 thêm 200.000đ"),
+				new BudgetWarning("MONTHLY", 500_000, 700_000, 200_000, "Đã tiêu vượt số dư tháng 11 thêm 200.000đ"),
 				new BudgetWarning("CATEGORY", 300_000, 400_000, 100_000,
 						"Chủ đề Ăn uống đã vượt hạn mức tháng 11 thêm 100.000đ"));
 	}
 
 	@Test
-	void onlyMonthContainingDateCounts() {
+	void monthlyCountsTheOpeningBalance() {
 		Category food = expense("Ăn uống");
-		budgetService.update(new BudgetDto(null, 1_000_000L));
-		setCategoryLimit(food, 1_000_000L);
-		spend(food, 800_000, LocalDate.of(2026, 11, 1));
-		spend(food, 800_000, LocalDate.of(2026, 10, 31));
-		spend(food, 800_000, LocalDate.of(2026, 12, 1));
+		// October leaves 600.000; November adds 200.000, so November may spend 800.000
+		spend(income("Lương"), 1_000_000, LocalDate.of(2026, 10, 15));
+		spend(food, 400_000, LocalDate.of(2026, 10, 20));
+		spend(income("Thưởng"), 200_000, LocalDate.of(2026, 11, 5));
+		spend(food, 800_000, DAY);
 
 		assertThat(service.warningsFor(DAY, food)).isEmpty();
 
-		spend(food, 300_000, LocalDate.of(2026, 11, 30));
+		spend(food, 1, DAY);
 
-		assertThat(service.warningsFor(DAY, food)).extracting(BudgetWarning::kind).containsExactly("MONTHLY",
-				"CATEGORY");
+		assertThat(service.warningsFor(DAY, food)).containsExactly(
+				new BudgetWarning("MONTHLY", 800_000, 800_001, 1, "Đã tiêu vượt số dư tháng 11 thêm 1đ"));
+	}
+
+	@Test
+	void laterMonthsDoNotCount() {
+		Category food = expense("Ăn uống");
+		spend(income("Lương"), 1_000_000, NOVEMBER_FIRST);
+		spend(food, 5_000_000, LocalDate.of(2026, 12, 1));
+		spend(food, 900_000, DAY);
+
+		assertThat(service.warningsFor(DAY, food)).isEmpty();
 	}
 
 	@Test
 	void categoryLimitCountsOnlyThatCategory() {
 		Category food = expense("Ăn uống");
 		setCategoryLimit(food, 100_000L);
+		spend(income("Lương"), 100_000_000, NOVEMBER_FIRST);
 		spend(expense("Đi lại"), 900_000, DAY);
 		spend(food, 100_000, DAY);
 
@@ -109,18 +128,8 @@ class BudgetWarningServiceTest {
 	@Test
 	void categoryWithoutLimitDoesNotWarn() {
 		Category food = expense("Ăn uống");
-		budgetService.update(new BudgetDto(null, 10_000_000L));
+		spend(income("Lương"), 100_000_000, NOVEMBER_FIRST);
 		spend(food, 9_000_000, DAY);
-
-		assertThat(service.warningsFor(DAY, food)).isEmpty();
-	}
-
-	@Test
-	void incomeDoesNotCountTowardSpending() {
-		Category food = expense("Ăn uống");
-		budgetService.update(new BudgetDto(200_000L, 200_000L));
-		spend(income("Lương"), 5_000_000, DAY);
-		spend(food, 100_000, DAY);
 
 		assertThat(service.warningsFor(DAY, food)).isEmpty();
 	}
@@ -129,11 +138,11 @@ class BudgetWarningServiceTest {
 	void messagePadsDayButNotMonth() {
 		Category food = expense("Ăn uống");
 		LocalDate february = LocalDate.of(2026, 2, 5);
-		budgetService.update(new BudgetDto(10_000L, 10_000L));
+		budgetService.update(new BudgetDto(10_000L));
 		spend(food, 11_000, february);
 
 		assertThat(service.warningsFor(february, food)).extracting(BudgetWarning::message).containsExactly(
-				"Đã vượt ngân sách ngày 05/02 thêm 1.000đ", "Đã vượt ngân sách tháng 2 thêm 1.000đ");
+				"Đã vượt ngân sách ngày 05/02 thêm 1.000đ", "Đã tiêu vượt số dư tháng 2 thêm 11.000đ");
 	}
 
 	private Category expense(String name) {

@@ -14,7 +14,7 @@ import com.thuchi.category.CategoryType;
 import com.thuchi.common.Money;
 import com.thuchi.transaction.TransactionRepository;
 
-/** Reports which spending budgets are over their limit for a given day and expense category. */
+/** Reports which spending budgets are over their limit after a change on a given day in a given category. */
 @Service
 @Transactional(readOnly = true)
 public class BudgetWarningService {
@@ -32,30 +32,27 @@ public class BudgetWarningService {
 
 	/**
 	 * Only budgets that are {@code OVER} (spent above the limit) are returned, in the order daily, monthly, category.
-	 * Income categories never warn. Totals are read from the database, so callers must have applied the pending
-	 * change first; the sum queries auto-flush it within the same transaction.
+	 * The month may spend its opening balance plus its income, so a change to an income can put it over too; the
+	 * daily and category budgets only concern expenses. Totals are read from the database, so callers must have
+	 * applied the pending change first; the sum queries auto-flush it within the same transaction.
 	 */
 	public List<BudgetWarning> warningsFor(LocalDate date, Category category) {
 		List<BudgetWarning> warnings = new ArrayList<>();
-		if (category.getType() == CategoryType.INCOME) {
-			return warnings;
-		}
+		boolean isExpense = category.getType() == CategoryType.EXPENSE;
 		BudgetDto budget = budgetService.get();
 		YearMonth month = YearMonth.from(date);
 		LocalDate firstDay = month.atDay(1);
 		LocalDate lastDay = month.atEndOfMonth();
 
-		if (budget.dailyLimit() != null) {
+		if (isExpense && budget.dailyLimit() != null) {
 			long spent = transactions.sumExpense(date, date);
 			addIfOver(warnings, "DAILY", budget.dailyLimit(), spent,
 					"Đã vượt ngân sách ngày " + DAY_FORMAT.format(date));
 		}
-		if (budget.monthlyLimit() != null) {
-			long spent = transactions.sumExpense(firstDay, lastDay);
-			addIfOver(warnings, "MONTHLY", budget.monthlyLimit(), spent,
-					"Đã vượt ngân sách tháng " + date.getMonthValue());
-		}
-		if (category.getMonthlyLimit() != null) {
+		long available = transactions.balanceBefore(firstDay) + transactions.sumIncome(firstDay, lastDay);
+		addIfOver(warnings, "MONTHLY", available, transactions.sumExpense(firstDay, lastDay),
+				"Đã tiêu vượt số dư tháng " + date.getMonthValue());
+		if (isExpense && category.getMonthlyLimit() != null) {
 			long spent = transactions.sumExpenseForCategory(category.getId(), firstDay, lastDay);
 			addIfOver(warnings, "CATEGORY", category.getMonthlyLimit(), spent,
 					"Chủ đề " + category.getName() + " đã vượt hạn mức tháng " + date.getMonthValue());

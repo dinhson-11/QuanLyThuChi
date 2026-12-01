@@ -16,8 +16,6 @@ public class BudgetSetting {
 
 	private Long dailyLimit;
 
-	private Long monthlyLimit;
-
 	public Long getId() {
 		return id;
 	}
@@ -28,14 +26,6 @@ public class BudgetSetting {
 
 	public void setDailyLimit(Long dailyLimit) {
 		this.dailyLimit = dailyLimit;
-	}
-
-	public Long getMonthlyLimit() {
-		return monthlyLimit;
-	}
-
-	public void setMonthlyLimit(Long monthlyLimit) {
-		this.monthlyLimit = monthlyLimit;
 	}
 
 }

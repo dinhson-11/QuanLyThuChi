@@ -53,6 +53,7 @@ class TransactionControllerTest {
 
 	@Test
 	void createReturns201WithDto() throws Exception {
+		seedIncome();
 		long food = expense("Ăn uống");
 		create(body(45000, food, "2026-11-30", "Cà phê sáng"))
 				.andExpect(status().isCreated())
@@ -264,7 +265,8 @@ class TransactionControllerTest {
 	@Test
 	void overDailyBudgetWarnsButSaves() throws Exception {
 		long food = expense("Ăn uống");
-		budgetService.update(new BudgetDto(200000L, null));
+		seedIncome();
+		budgetService.update(new BudgetDto(200000L));
 		insert(185000, food, "2026-11-30");
 
 		create(body(50000, food, "2026-11-30", null))
@@ -283,7 +285,8 @@ class TransactionControllerTest {
 	@Test
 	void reachingExactlyLimitDoesNotWarn() throws Exception {
 		long food = expense("Ăn uống");
-		budgetService.update(new BudgetDto(200000L, null));
+		seedIncome();
+		budgetService.update(new BudgetDto(200000L));
 		insert(150000, food, "2026-11-30");
 
 		create(body(50000, food, "2026-11-30", null))
@@ -294,22 +297,23 @@ class TransactionControllerTest {
 	@Test
 	void monthlyAndCategoryWarnings() throws Exception {
 		long food = expense("Ăn uống");
-		budgetService.update(new BudgetDto(null, 6_000_000L));
 		jdbc.update("update categories set monthly_limit = ? where id = ?", 2_000_000L, food);
+		insert(6_000_000, income("Lương"), "2026-11-05");
 		insert(2_000_000, food, "2026-11-10");
 		insert(100_000, food, "2026-11-11");
 		insert(3_000_000, expense("Nhà cửa"), "2026-11-01");
 		insert(1_110_000, expense("Mua sắm"), "2026-11-20");
-		// Outside November, or income: none of these may count.
-		insert(5_000_000, food, "2026-10-31");
+		// December comes after November, so it may not count.
 		insert(5_000_000, food, "2026-12-01");
-		insert(9_000_000, income("Lương"), "2026-11-05");
 
 		create(body(210_000, food, "2026-11-12", null))
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.warnings.length()").value(2))
 				.andExpect(jsonPath("$.warnings[0].kind").value("MONTHLY"))
-				.andExpect(jsonPath("$.warnings[0].message").value("Đã vượt ngân sách tháng 11 thêm 420.000đ"))
+				.andExpect(jsonPath("$.warnings[0].limit").value(6_000_000))
+				.andExpect(jsonPath("$.warnings[0].spent").value(6_420_000))
+				.andExpect(jsonPath("$.warnings[0].overBy").value(420_000))
+				.andExpect(jsonPath("$.warnings[0].message").value("Đã tiêu vượt số dư tháng 11 thêm 420.000đ"))
 				.andExpect(jsonPath("$.warnings[1].kind").value("CATEGORY"))
 				.andExpect(jsonPath("$.warnings[1].limit").value(2_000_000))
 				.andExpect(jsonPath("$.warnings[1].spent").value(2_310_000))
@@ -319,8 +323,8 @@ class TransactionControllerTest {
 	}
 
 	@Test
-	void incomeNeverWarns() throws Exception {
-		budgetService.update(new BudgetDto(200000L, 6_000_000L));
+	void incomeDoesNotTriggerDailyWarnings() throws Exception {
+		budgetService.update(new BudgetDto(200000L));
 		insert(250000, expense("Ăn uống"), "2026-11-30");
 
 		create(body(5_000_000, income("Lương"), "2026-11-30", null))
@@ -330,9 +334,25 @@ class TransactionControllerTest {
 	}
 
 	@Test
+	void deletingIncomeCanPutTheMonthOver() throws Exception {
+		long salary = created(create(body(1_000_000, income("Lương"), "2026-11-01", null)));
+		insert(800_000, expense("Ăn uống"), "2026-11-10");
+
+		remove(salary)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.warnings.length()").value(1))
+				.andExpect(jsonPath("$.warnings[0].kind").value("MONTHLY"))
+				.andExpect(jsonPath("$.warnings[0].limit").value(0))
+				.andExpect(jsonPath("$.warnings[0].spent").value(800_000))
+				.andExpect(jsonPath("$.warnings[0].overBy").value(800_000))
+				.andExpect(jsonPath("$.warnings[0].message").value("Đã tiêu vượt số dư tháng 11 thêm 800.000đ"));
+	}
+
+	@Test
 	void updateEvaluatesNewDate() throws Exception {
 		long food = expense("Ăn uống");
-		budgetService.update(new BudgetDto(200000L, null));
+		seedIncome();
+		budgetService.update(new BudgetDto(200000L));
 		insert(190000, food, "2026-11-30");
 		long id = insert(50000, food, "2026-11-29");
 
@@ -347,7 +367,8 @@ class TransactionControllerTest {
 	@Test
 	void updateMovingAwayFromOverBudgetDayDoesNotWarn() throws Exception {
 		long food = expense("Ăn uống");
-		budgetService.update(new BudgetDto(200000L, null));
+		seedIncome();
+		budgetService.update(new BudgetDto(200000L));
 		insert(200000, food, "2026-11-29");
 		long id = insert(50000, food, "2026-11-29");
 
@@ -390,7 +411,8 @@ class TransactionControllerTest {
 	@Test
 	void deleteReturnsRemainingWarnings() throws Exception {
 		long food = expense("Ăn uống");
-		budgetService.update(new BudgetDto(200000L, null));
+		seedIncome();
+		budgetService.update(new BudgetDto(200000L));
 		insert(150000, food, "2026-11-30");
 		insert(100000, food, "2026-11-30");
 		long id = insert(100000, food, "2026-11-30");
@@ -411,7 +433,8 @@ class TransactionControllerTest {
 	@Test
 	void deleteBackUnderLimitHasNoWarnings() throws Exception {
 		long food = expense("Ăn uống");
-		budgetService.update(new BudgetDto(200000L, null));
+		seedIncome();
+		budgetService.update(new BudgetDto(200000L));
 		insert(150000, food, "2026-11-30");
 		long id = insert(100000, food, "2026-11-30");
 
@@ -464,6 +487,11 @@ class TransactionControllerTest {
 		return """
 				{"amount":%d,"categoryId":%d,"date":"%s","description":%s}""".formatted(amount, categoryId, date,
 				descriptionJson);
+	}
+
+	/** Gives November plenty of money, so tests about other budgets never see a monthly warning. */
+	private void seedIncome() {
+		insert(100_000_000, income("Lương"), "2026-11-01");
 	}
 
 	private long expense(String name) {

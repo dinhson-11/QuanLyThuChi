@@ -189,7 +189,7 @@ class SummaryControllerTest {
 	@Test
 	void monthRowsFlagOverDailyBudget() throws Exception {
 		seedNovember();
-		budgetService.update(new BudgetDto(1_000_000L, null));
+		budgetService.update(new BudgetDto(1_000_000L));
 
 		month("2026-11-15")
 				.andExpect(jsonPath("$.rows", hasSize(9)))
@@ -283,7 +283,7 @@ class SummaryControllerTest {
 	void yearRowsPerMonth() throws Exception {
 		seedNovember();
 		insert(250_000, expense("Ăn uống"), "2026-10-05");
-		budgetService.update(new BudgetDto(1_000_000L, 6_000_000L));
+		budgetService.update(new BudgetDto(1_000_000L));
 
 		summary("YEAR", "2026-11-30")
 				.andExpect(status().isOk())
@@ -344,7 +344,7 @@ class SummaryControllerTest {
 	@Test
 	void dayHasNoRowsAndUsesDailyBudget() throws Exception {
 		seedNovember();
-		budgetService.update(new BudgetDto(1_000_000L, 6_000_000L));
+		budgetService.update(new BudgetDto(1_000_000L));
 		setCategoryLimit(expense("Mua sắm"), 500_000L);
 
 		summary("DAY", "2026-11-28")
@@ -381,7 +381,7 @@ class SummaryControllerTest {
 	@Test
 	void dayBudgetIsNullWithoutDailyLimit() throws Exception {
 		seedNovember();
-		budgetService.update(new BudgetDto(null, 6_000_000L));
+		budgetService.update(new BudgetDto(null));
 
 		summary("DAY", "2026-11-28").andExpect(jsonPath("$.budget").value(nullValue()));
 	}

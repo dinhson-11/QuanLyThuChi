@@ -31,60 +31,58 @@ class BudgetControllerTest {
 		mvc.perform(get(URL))
 				.andExpect(status().isOk())
 				.andExpect(content().json("""
-						{"dailyLimit":null,"monthlyLimit":null}""", true));
+						{"dailyLimit":null}""", true));
 	}
 
 	@Test
 	void updateAndRead() throws Exception {
 		update("""
-				{"dailyLimit":200000,"monthlyLimit":6000000}""")
+				{"dailyLimit":200000}""")
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.dailyLimit").value(200000))
-				.andExpect(jsonPath("$.monthlyLimit").value(6000000));
+				.andExpect(jsonPath("$.dailyLimit").value(200000));
 
 		mvc.perform(get(URL))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.dailyLimit").value(200000))
-				.andExpect(jsonPath("$.monthlyLimit").value(6000000));
+				.andExpect(jsonPath("$.dailyLimit").value(200000));
 	}
 
 	@Test
 	void clearLimitWithNull() throws Exception {
 		update("""
-				{"dailyLimit":200000,"monthlyLimit":6000000}""").andExpect(status().isOk());
+				{"dailyLimit":200000}""").andExpect(status().isOk());
 
 		update("""
-				{"dailyLimit":null,"monthlyLimit":6000000}""")
+				{"dailyLimit":null}""")
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.dailyLimit").value(nullValue()))
-				.andExpect(jsonPath("$.monthlyLimit").value(6000000));
+				.andExpect(jsonPath("$.dailyLimit").value(nullValue()));
 
 		mvc.perform(get(URL))
-				.andExpect(jsonPath("$.dailyLimit").value(nullValue()))
-				.andExpect(jsonPath("$.monthlyLimit").value(6000000));
+				.andExpect(jsonPath("$.dailyLimit").value(nullValue()));
+	}
+
+	@Test
+	void staleMonthlyLimitFieldIsIgnored() throws Exception {
+		// a browser still holding the old settings page sends the removed field
+		update("""
+				{"dailyLimit":200000,"monthlyLimit":6000000}""")
+				.andExpect(status().isOk())
+				.andExpect(content().json("""
+						{"dailyLimit":200000}""", true));
 	}
 
 	@Test
 	void zeroRejected() throws Exception {
 		update("""
-				{"dailyLimit":0,"monthlyLimit":null}""")
+				{"dailyLimit":0}""")
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.message").value("Dữ liệu không hợp lệ"))
 				.andExpect(jsonPath("$.fieldErrors.dailyLimit").value("Ngân sách phải lớn hơn 0"));
 	}
 
 	@Test
-	void negativeMonthlyRejected() throws Exception {
-		update("""
-				{"dailyLimit":null,"monthlyLimit":-5}""")
-				.andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.fieldErrors.monthlyLimit").value("Ngân sách phải lớn hơn 0"));
-	}
-
-	@Test
 	void tooLargeRejected() throws Exception {
 		update("""
-				{"dailyLimit":1000000000001,"monthlyLimit":null}""")
+				{"dailyLimit":1000000000001}""")
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.fieldErrors.dailyLimit").value("Ngân sách tối đa 1.000.000.000.000đ"));
 	}
@@ -92,7 +90,7 @@ class BudgetControllerTest {
 	@Test
 	void maximumAccepted() throws Exception {
 		update("""
-				{"dailyLimit":1000000000000,"monthlyLimit":1000000000000}""")
+				{"dailyLimit":1000000000000}""")
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.dailyLimit").value(1000000000000L));
 	}

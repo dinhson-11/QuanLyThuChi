@@ -257,7 +257,7 @@ class ExportControllerTest {
 	@Test
 	void dayExportCoversOnlyThatDay() throws Exception {
 		seedNovember();
-		budgetService.update(new BudgetDto(1_000_000L, null));
+		budgetService.update(new BudgetDto(1_000_000L));
 
 		mvc.perform(get(URL).param("period", "DAY").param("date", "2026-11-28"))
 				.andExpect(header().string("Content-Disposition", "attachment; filename=\"thu-chi-2026-11-28.xlsx\""));
@@ -281,7 +281,7 @@ class ExportControllerTest {
 		seedNovember();
 		insert(250_000, expense("Ăn uống"), "2026-10-05", null, "2026-10-05T08:00:00Z");
 		setCategoryLimit(expense("Ăn uống"), 2_000_000L);
-		budgetService.update(new BudgetDto(1_000_000L, 6_000_000L));
+		budgetService.update(new BudgetDto(1_000_000L));
 
 		mvc.perform(get(URL).param("period", "YEAR").param("date", "2026-06-15"))
 				.andExpect(header().string("Content-Disposition", "attachment; filename=\"thu-chi-2026.xlsx\""));

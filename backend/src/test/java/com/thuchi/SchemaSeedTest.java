@@ -33,11 +33,19 @@ class SchemaSeedTest {
 
 	@Test
 	void budgetRowExistsEmpty() {
-		Integer count = jdbc.queryForObject(
-				"select count(*) from budget_setting where id=1 and daily_limit is null and monthly_limit is null",
+		Integer count = jdbc.queryForObject("select count(*) from budget_setting where id=1 and daily_limit is null",
 				Integer.class);
 
 		assertThat(count).isEqualTo(1);
+	}
+
+	@Test
+	void fixedMonthlyBudgetColumnIsGone() {
+		Integer count = jdbc.queryForObject("""
+				select count(*) from information_schema.columns
+				where table_name = 'BUDGET_SETTING' and column_name = 'MONTHLY_LIMIT'""", Integer.class);
+
+		assertThat(count).isZero();
 	}
 
 }

@@ -21,7 +21,8 @@ import com.thuchi.transaction.TransactionRepository;
 
 /**
  * Income and expense summary for a day, month or year. Everything is accumulated in memory from the period's
- * transactions in {@code long}s. Budgets only ever count expenses.
+ * transactions in {@code long}s; the balance carried in from before the period is one sum query. Budgets compare
+ * expenses: against the daily limit for a day, against the opening balance plus the month's income for a month.
  */
 @Service
 @Transactional(readOnly = true)
@@ -44,7 +45,7 @@ public class SummaryService {
 		long totalExpense = 0;
 		Map<Long, CategoryTotal> expenseTotals = new HashMap<>();
 		Map<Long, CategoryTotal> incomeTotals = new HashMap<>();
-		Map<LocalDate, RowTotal> rowTotals = new TreeMap<>(Comparator.reverseOrder());
+		Map<LocalDate, RowTotal> rowTotals = new TreeMap<>();
 
 		for (Transaction transaction : transactions.findInRange(range.from(), range.to(), null)) {
 			Category category = transaction.getCategory();
@@ -65,26 +66,49 @@ public class SummaryService {
 			}
 		}
 
+		long openingBalance = transactions.balanceBefore(range.from());
+		long closingBalance = openingBalance + totalIncome - totalExpense;
+
 		Long budgetLimit = switch (period) {
 			case DAY -> budget.dailyLimit();
-			case MONTH -> budget.monthlyLimit();
+			case MONTH -> monthlyBudget(openingBalance + totalIncome, totalExpense);
 			case YEAR -> null;
 		};
 		BudgetStatusDto budgetStatus = budgetLimit == null ? null
 				: new BudgetStatusDto(budgetLimit, totalExpense, BudgetMath.status(totalExpense, budgetLimit));
 
-		Long rowLimit = switch (period) {
-			case DAY -> null;
-			case MONTH -> budget.dailyLimit();
-			case YEAR -> budget.monthlyLimit();
-		};
-		List<PeriodRowDto> rows = new ArrayList<>();
-		rowTotals.forEach((rowDate, row) -> rows.add(new PeriodRowDto(rowDate, row.count, row.expense, row.income,
-				rowLimit != null && row.expense > rowLimit)));
+		return new SummaryDto(period, range.from(), range.to(), openingBalance, totalIncome, totalExpense,
+				closingBalance, budgetStatus, breakdown(expenseTotals, totalExpense, period == Period.MONTH),
+				breakdown(incomeTotals, totalIncome, false), rows(period, rowTotals, openingBalance, budget.dailyLimit()));
+	}
 
-		return new SummaryDto(period, range.from(), range.to(), totalIncome, totalExpense, totalIncome - totalExpense,
-				budgetStatus, breakdown(expenseTotals, totalExpense, period == Period.MONTH),
-				breakdown(incomeTotals, totalIncome, false), rows);
+	/**
+	 * The money a month may spend: what was left at its start plus what came in during it. A month with neither
+	 * money nor spending has nothing to compare, so it has no budget.
+	 */
+	private static Long monthlyBudget(long available, long spent) {
+		return available == 0 && spent == 0 ? null : available;
+	}
+
+	/**
+	 * Rows newest first, each with the balance at its end, carried forward in date order from the opening balance.
+	 * A day is flagged when it spent more than the daily limit, a month when it ended with less than nothing.
+	 */
+	private static List<PeriodRowDto> rows(Period period, Map<LocalDate, RowTotal> rowTotals, long openingBalance,
+			Long dailyLimit) {
+		List<PeriodRowDto> rows = new ArrayList<>();
+		long balance = openingBalance;
+		for (Map.Entry<LocalDate, RowTotal> entry : rowTotals.entrySet()) {
+			RowTotal row = entry.getValue();
+			balance += row.income - row.expense;
+			boolean overBudget = switch (period) {
+				case DAY -> false;
+				case MONTH -> dailyLimit != null && row.expense > dailyLimit;
+				case YEAR -> balance < 0;
+			};
+			rows.add(new PeriodRowDto(entry.getKey(), row.count, row.expense, row.income, balance, overBudget));
+		}
+		return rows.reversed();
 	}
 
 	/** The row a transaction belongs to: its day in a month summary, the first of its month in a year summary. */

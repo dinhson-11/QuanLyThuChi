@@ -100,32 +100,90 @@ class SummaryControllerTest {
 	}
 
 	@Test
-	void monthBudget() throws Exception {
+	void monthOpeningAndClosingBalance() throws Exception {
+		seedOctoberLeftover();
 		seedNovember();
-		budgetService.update(new BudgetDto(null, 6_000_000L));
 
 		month("2026-11-15")
-				.andExpect(jsonPath("$.budget.limit").value(6_000_000))
-				.andExpect(jsonPath("$.budget.spent").value(6_420_000))
-				.andExpect(jsonPath("$.budget.status").value("OVER"));
+				.andExpect(jsonPath("$.openingBalance").value(1_500_000))
+				.andExpect(jsonPath("$.totalIncome").value(15_000_000))
+				.andExpect(jsonPath("$.totalExpense").value(6_420_000))
+				.andExpect(jsonPath("$.balance").value(10_080_000));
 	}
 
 	@Test
-	void monthBudgetIgnoresIncome() throws Exception {
+	void monthBudgetIsOpeningPlusIncome() throws Exception {
+		seedOctoberLeftover();
 		seedNovember();
-		budgetService.update(new BudgetDto(null, 10_000_000L));
 
 		month("2026-11-15")
+				.andExpect(jsonPath("$.budget.limit").value(16_500_000))
 				.andExpect(jsonPath("$.budget.spent").value(6_420_000))
 				.andExpect(jsonPath("$.budget.status").value("NORMAL"));
 	}
 
 	@Test
-	void monthBudgetIsNullWhenOnlyDailyBudgetIsSet() throws Exception {
-		seedNovember();
-		budgetService.update(new BudgetDto(1_000_000L, null));
+	void novemberLeftoverCarriesIntoDecember() throws Exception {
+		insert(2_000_000, income("Lương"), "2026-11-10");
+		insert(10_000_000, income("Lương"), "2026-12-05");
 
-		month("2026-11-15").andExpect(jsonPath("$.budget").value(nullValue()));
+		month("2026-12-15")
+				.andExpect(jsonPath("$.openingBalance").value(2_000_000))
+				.andExpect(jsonPath("$.totalIncome").value(10_000_000))
+				.andExpect(jsonPath("$.budget.limit").value(12_000_000))
+				.andExpect(jsonPath("$.budget.spent").value(0))
+				.andExpect(jsonPath("$.budget.status").value("NORMAL"))
+				.andExpect(jsonPath("$.balance").value(12_000_000));
+	}
+
+	@Test
+	void monthBudgetOverWhenSpendingExceedsOpeningPlusIncome() throws Exception {
+		insert(1_000_000, income("Lương"), "2026-11-01");
+		insert(1_200_000, expense("Ăn uống"), "2026-11-10");
+
+		month("2026-11-15")
+				.andExpect(jsonPath("$.budget.limit").value(1_000_000))
+				.andExpect(jsonPath("$.budget.spent").value(1_200_000))
+				.andExpect(jsonPath("$.budget.status").value("OVER"))
+				.andExpect(jsonPath("$.balance").value(-200_000));
+	}
+
+	@Test
+	void negativeOpeningMakesTheMonthOver() throws Exception {
+		insert(300_000, expense("Ăn uống"), "2026-10-10");
+
+		month("2026-11-15")
+				.andExpect(jsonPath("$.openingBalance").value(-300_000))
+				.andExpect(jsonPath("$.budget.limit").value(-300_000))
+				.andExpect(jsonPath("$.budget.spent").value(0))
+				.andExpect(jsonPath("$.budget.status").value("OVER"))
+				.andExpect(jsonPath("$.balance").value(-300_000))
+				.andExpect(jsonPath("$.rows", hasSize(0)));
+	}
+
+	@Test
+	void emptyMonthStillShowsTheCarriedBudget() throws Exception {
+		insert(3_000_000, income("Lương"), "2019-12-01");
+
+		month("2020-01-15")
+				.andExpect(jsonPath("$.openingBalance").value(3_000_000))
+				.andExpect(jsonPath("$.budget.limit").value(3_000_000))
+				.andExpect(jsonPath("$.budget.spent").value(0))
+				.andExpect(jsonPath("$.budget.status").value("NORMAL"))
+				.andExpect(jsonPath("$.balance").value(3_000_000));
+	}
+
+	@Test
+	void monthRowsCarryTheRunningBalance() throws Exception {
+		seedNovember();
+
+		month("2026-11-15")
+				.andExpect(jsonPath("$.rows[0].date").value("2026-11-28"))
+				.andExpect(jsonPath("$.rows[0].balance").value(8_580_000))
+				.andExpect(jsonPath("$.rows[1].date").value("2026-11-22"))
+				.andExpect(jsonPath("$.rows[1].balance").value(9_730_000))
+				.andExpect(jsonPath("$.rows[8].date").value("2026-11-01"))
+				.andExpect(jsonPath("$.rows[8].balance").value(15_000_000));
 	}
 
 	@Test
@@ -238,22 +296,36 @@ class SummaryControllerTest {
 				.andExpect(jsonPath("$.rows[0].count").value(9))
 				.andExpect(jsonPath("$.rows[0].expense").value(6_420_000))
 				.andExpect(jsonPath("$.rows[0].income").value(15_000_000))
-				.andExpect(jsonPath("$.rows[0].overBudget").value(true))
+				.andExpect(jsonPath("$.rows[0].balance").value(8_330_000))
+				.andExpect(jsonPath("$.rows[0].overBudget").value(false))
 				.andExpect(jsonPath("$.rows[1].date").value("2026-10-01"))
 				.andExpect(jsonPath("$.rows[1].count").value(1))
 				.andExpect(jsonPath("$.rows[1].expense").value(250_000))
-				.andExpect(jsonPath("$.rows[1].overBudget").value(false));
+				.andExpect(jsonPath("$.rows[1].balance").value(-250_000))
+				.andExpect(jsonPath("$.rows[1].overBudget").value(true));
 	}
 
 	@Test
-	void yearRowsDoNotFlagWithoutMonthlyBudget() throws Exception {
+	void yearOpeningIsTheBalanceBeforeJanuary() throws Exception {
+		insert(5_000_000, income("Lương"), "2025-12-20");
+		insert(1_000_000, expense("Ăn uống"), "2026-03-10");
+
+		summary("YEAR", "2026-06-15")
+				.andExpect(jsonPath("$.openingBalance").value(5_000_000))
+				.andExpect(jsonPath("$.balance").value(4_000_000))
+				.andExpect(jsonPath("$.rows[0].date").value("2026-03-01"))
+				.andExpect(jsonPath("$.rows[0].balance").value(4_000_000))
+				.andExpect(jsonPath("$.rows[0].overBudget").value(false));
+	}
+
+	@Test
+	void yearRowFlagsAMonthEndingNegative() throws Exception {
 		insert(9_000_000, expense("Nhà cửa"), "2026-03-10");
-		budgetService.update(new BudgetDto(1_000_000L, null));
 
 		summary("YEAR", "2026-06-15")
 				.andExpect(jsonPath("$.rows", hasSize(1)))
-				.andExpect(jsonPath("$.rows[0].date").value("2026-03-01"))
-				.andExpect(jsonPath("$.rows[0].overBudget").value(false));
+				.andExpect(jsonPath("$.rows[0].balance").value(-9_000_000))
+				.andExpect(jsonPath("$.rows[0].overBudget").value(true));
 	}
 
 	@Test
@@ -280,9 +352,10 @@ class SummaryControllerTest {
 				.andExpect(jsonPath("$.period").value("DAY"))
 				.andExpect(jsonPath("$.from").value("2026-11-28"))
 				.andExpect(jsonPath("$.to").value("2026-11-28"))
+				.andExpect(jsonPath("$.openingBalance").value(9_730_000))
 				.andExpect(jsonPath("$.totalIncome").value(0))
 				.andExpect(jsonPath("$.totalExpense").value(1_150_000))
-				.andExpect(jsonPath("$.balance").value(-1_150_000))
+				.andExpect(jsonPath("$.balance").value(8_580_000))
 				.andExpect(jsonPath("$.budget.limit").value(1_000_000))
 				.andExpect(jsonPath("$.budget.spent").value(1_150_000))
 				.andExpect(jsonPath("$.budget.status").value("OVER"))
@@ -293,6 +366,16 @@ class SummaryControllerTest {
 				// category limits only apply to a month view
 				.andExpect(jsonPath("$.expenseByCategory[0].monthlyLimit").value(nullValue()))
 				.andExpect(jsonPath("$.expenseByCategory[0].status").value(nullValue()));
+	}
+
+	@Test
+	void laterTransactionsAreNotInTheDayBalance() throws Exception {
+		seedNovember();
+
+		summary("DAY", "2026-11-22")
+				.andExpect(jsonPath("$.openingBalance").value(10_250_000))
+				.andExpect(jsonPath("$.totalExpense").value(520_000))
+				.andExpect(jsonPath("$.balance").value(9_730_000));
 	}
 
 	@Test
@@ -311,6 +394,7 @@ class SummaryControllerTest {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.from").value("2020-01-01"))
 				.andExpect(jsonPath("$.to").value("2020-01-31"))
+				.andExpect(jsonPath("$.openingBalance").value(0))
 				.andExpect(jsonPath("$.totalIncome").value(0))
 				.andExpect(jsonPath("$.totalExpense").value(0))
 				.andExpect(jsonPath("$.balance").value(0))
@@ -318,16 +402,6 @@ class SummaryControllerTest {
 				.andExpect(jsonPath("$.expenseByCategory", hasSize(0)))
 				.andExpect(jsonPath("$.incomeByCategory", hasSize(0)))
 				.andExpect(jsonPath("$.rows", hasSize(0)));
-	}
-
-	@Test
-	void emptyMonthWithBudgetStillReportsBudget() throws Exception {
-		budgetService.update(new BudgetDto(null, 6_000_000L));
-
-		month("2020-01-15")
-				.andExpect(jsonPath("$.budget.limit").value(6_000_000))
-				.andExpect(jsonPath("$.budget.spent").value(0))
-				.andExpect(jsonPath("$.budget.status").value("NORMAL"));
 	}
 
 	@Test
@@ -401,6 +475,12 @@ class SummaryControllerTest {
 		insert(900_000, expense("Nhà cửa"), "2026-11-20");
 		insert(520_000, expense("Giải trí"), "2026-11-22");
 		insert(1_150_000, expense("Mua sắm"), "2026-11-28");
+	}
+
+	/** October 2026 leaves 1.500.000 for November: income Khác 2.000.000, expense Ăn uống 500.000. */
+	private void seedOctoberLeftover() {
+		insert(2_000_000, income("Khác"), "2026-10-20");
+		insert(500_000, expense("Ăn uống"), "2026-10-25");
 	}
 
 	private long expense(String name) {

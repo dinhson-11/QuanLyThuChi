@@ -127,6 +127,7 @@ public class ExcelExportService {
 		Row periodRow = sheet.createRow(rowIndex++);
 		label(periodRow, "Kỳ", styles);
 		periodRow.createCell(1).setCellValue(periodText(period, date));
+		rowIndex = moneyRow(sheet, rowIndex, "Dư đầu kỳ", summary.openingBalance(), styles);
 		rowIndex = moneyRow(sheet, rowIndex, "Tổng thu", summary.totalIncome(), styles);
 		rowIndex = moneyRow(sheet, rowIndex, "Tổng chi", summary.totalExpense(), styles);
 		rowIndex = moneyRow(sheet, rowIndex, "Còn dư", summary.balance(), styles);

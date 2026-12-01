@@ -194,11 +194,15 @@ class ExportControllerTest {
 			assertThat(sheet).isNotNull();
 
 			assertThat(labelled(sheet, "Kỳ").getCell(1).getStringCellValue()).isEqualTo("Tháng 11/2026");
+			Row opening = labelled(sheet, "Dư đầu kỳ");
+			assertThat(number(opening, 1)).isEqualTo(summary.openingBalance()).isZero();
+			assertThat(opening.getRowNum()).isEqualTo(labelled(sheet, "Tổng thu").getRowNum() - 1);
 			assertThat(number(labelled(sheet, "Tổng thu"), 1)).isEqualTo(summary.totalIncome()).isEqualTo(15_000_000L);
 			assertThat(number(labelled(sheet, "Tổng chi"), 1)).isEqualTo(summary.totalExpense()).isEqualTo(6_420_000L);
 			assertThat(number(labelled(sheet, "Còn dư"), 1)).isEqualTo(summary.balance()).isEqualTo(8_580_000L);
 			assertThat(labelled(sheet, "Tổng chi").getCell(1).getCellStyle().getDataFormatString()).isEqualTo("#,##0");
-			assertThat(findLabelled(sheet, "Ngân sách")).isNull();
+			// the monthly budget is the opening balance plus the month's income
+			assertThat(number(labelled(sheet, "Ngân sách"), 1)).isEqualTo(summary.budget().limit()).isEqualTo(15_000_000L);
 
 			// blank separator row, then the table header with the limit column (month only)
 			int headerIndex = tableHeaderIndex(sheet);
@@ -237,15 +241,14 @@ class ExportControllerTest {
 	@Test
 	void summarySheetShowsBudgetRowOnlyWhenOneApplies() throws Exception {
 		seedNovember();
-		budgetService.update(new BudgetDto(null, 6_000_000L));
 
 		try (XSSFWorkbook workbook = export("MONTH", "2026-11-30")) {
 			Row budget = labelled(workbook.getSheet("Tổng hợp"), "Ngân sách");
-			assertThat(number(budget, 1)).isEqualTo(6_000_000L);
+			assertThat(number(budget, 1)).isEqualTo(15_000_000L);
 			assertThat(budget.getCell(1).getCellStyle().getDataFormatString()).isEqualTo("#,##0");
 		}
 
-		// only a monthly limit is set, so a day view has no budget
+		// no daily limit is set, so a day view has no budget
 		try (XSSFWorkbook workbook = export("DAY", "2026-11-28")) {
 			assertThat(findLabelled(workbook.getSheet("Tổng hợp"), "Ngân sách")).isNull();
 		}
@@ -263,9 +266,10 @@ class ExportControllerTest {
 			assertThat(workbook.getSheet("Chi tiết").getLastRowNum()).isEqualTo(1);
 			Sheet summary = workbook.getSheet("Tổng hợp");
 			assertThat(labelled(summary, "Kỳ").getCell(1).getStringCellValue()).isEqualTo("Ngày 28/11/2026");
+			assertThat(number(labelled(summary, "Dư đầu kỳ"), 1)).isEqualTo(9_730_000L);
 			assertThat(number(labelled(summary, "Tổng thu"), 1)).isZero();
 			assertThat(number(labelled(summary, "Tổng chi"), 1)).isEqualTo(1_150_000L);
-			assertThat(number(labelled(summary, "Còn dư"), 1)).isEqualTo(-1_150_000L);
+			assertThat(number(labelled(summary, "Còn dư"), 1)).isEqualTo(8_580_000L);
 			assertThat(number(labelled(summary, "Ngân sách"), 1)).isEqualTo(1_000_000L);
 			// no limit column outside a month view
 			assertThat(cells(summary.getRow(tableHeaderIndex(summary)))).containsExactly("Loại", "Chủ đề", "Số tiền", "%");
@@ -304,8 +308,10 @@ class ExportControllerTest {
 		try (XSSFWorkbook workbook = export("MONTH", "2020-01-15")) {
 			assertThat(workbook.getSheet("Chi tiết").getLastRowNum()).isZero();
 			Sheet sheet = workbook.getSheet("Tổng hợp");
+			assertThat(number(labelled(sheet, "Dư đầu kỳ"), 1)).isZero();
 			assertThat(number(labelled(sheet, "Tổng thu"), 1)).isZero();
 			assertThat(number(labelled(sheet, "Tổng chi"), 1)).isZero();
+			assertThat(findLabelled(sheet, "Ngân sách")).isNull();
 			assertThat(tableRows(sheet, tableHeaderIndex(sheet))).isEmpty();
 		}
 	}

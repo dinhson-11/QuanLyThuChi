@@ -24,6 +24,13 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
 			and t.entryDate between :from and :to""")
 	long sumExpense(@Param("from") LocalDate from, @Param("to") LocalDate to);
 
+	/** Money left before {@code date}: all income minus all expenses with {@code entryDate < date}. */
+	@Query("""
+			select coalesce(sum(case when t.category.type = com.thuchi.category.CategoryType.INCOME
+				then t.amount else -t.amount end), 0L) from Transaction t
+			where t.entryDate < :date""")
+	long balanceBefore(@Param("date") LocalDate date);
+
 	@Query("""
 			select coalesce(sum(t.amount), 0L) from Transaction t
 			where t.category.id = :categoryId and t.entryDate between :from and :to""")
